@@ -1,0 +1,1578 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>PROXY app</title>
+<meta name="description" content="Create and redeem PROXY trader tokens at NAV. A working model of the contracts in your browser, or the contracts themselves on HyperEVM testnet.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%2346464d'/%3E%3Cpath d='M3 3h2v2H3zM7 3h2v2H7zM11 3h2v2h-2zM3 7h2v2H3zM11 7h2v2h-2zM3 11h2v2H3zM7 11h2v2H7zM11 11h2v2h-2z' fill='%23a4a4aa'/%3E%3Cpath d='M7 7h2v2H7z' fill='%23e2e626'/%3E%3C/svg%3E">
+<!-- the site's loader: .js for the entrance states, and Inter where Helvetica Neue is missing -->
+<script>
+(function () {
+  var d = document.documentElement;
+  d.classList.add('js');
+  var c = document.createElement('canvas').getContext('2d'), t = 'mmmmmlliiWWQ@';
+  c.font = '72px monospace';
+  var base = c.measureText(t).width;
+  c.font = '72px "Helvetica Neue", monospace';
+  if (c.measureText(t).width !== base) return;
+  d.classList.add('no-helvetica');
+  var l = document.createElement('link');
+  l.rel = 'stylesheet';
+  l.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500&display=swap';
+  document.head.appendChild(l);
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Pixel&display=swap">
+<style>
+/* PROXY app. The site's design system (tokens, glass header, tiles, panels, pixel numbers, key/value rows) on one
+   working screen. Two engines behind the same screen: a line-for-line model of the contracts that runs in the
+   browser (the demo), and the contracts themselves over RPC (HyperEVM testnet, or a local test chain). */
+
+/* ── tokens: the site's, unchanged ── */
+:root {
+  color-scheme: dark;
+  --u: clamp(.85px, 100vw / 1470, 1.3px);
+  --s4: calc(var(--u) * 4);
+  --s8: calc(var(--u) * 8);
+  --s12: calc(var(--u) * 12);
+  --s16: calc(var(--u) * 16);
+  --s24: calc(var(--u) * 24);
+  --s32: calc(var(--u) * 32);
+  --s48: calc(var(--u) * 48);
+  --s72: calc(var(--u) * 72);
+  --edge: 24px;
+
+  --site: #000;
+  --bg: #121214;
+  --glass-filter: blur(calc(var(--u) * 24)) saturate(1.4);
+  --fill-1: rgba(252, 252, 252, .06);
+  --fill-2: rgba(252, 252, 252, .1);
+  --fill-3: rgba(252, 252, 252, .16);
+  --rule: rgba(252, 252, 252, .14);
+  --chip-blur: blur(calc(var(--u) * 12)) saturate(1.4);
+
+  --ink-1: #fcfcfc;
+  --ink-2: #a4a4aa;
+  --ink-3: #8c8c92;
+  --lavender: #c8a9eb;
+  --yellow: #e2e626;
+
+  --font-text: "Helvetica Neue", Helvetica, "Inter", Arial, sans-serif;
+  --font-pixel: "Geist Pixel", "Helvetica Neue", Helvetica, "Inter", sans-serif;
+
+  --t-s: max(13px, calc(var(--u) * 13)); --lh-s: 1.35; --tr-s: 0;
+  --t-m: clamp(16px, calc(var(--u) * 16), 18px); --lh-m: 1.5; --tr-m: -.011em;
+  --t-l: max(24px, calc(var(--u) * 28)); --lh-l: 1.15; --tr-l: -.025em;
+  --d-2: max(40px, calc(var(--u) * 56)); --lh-d2: 1;
+
+  --r-xs: calc(var(--u) * 6);
+  --r-s: calc(var(--u) * 10);
+  --r-m: calc(var(--u) * 14);
+  --r-l: calc(var(--u) * 20);
+  --tap: 44px;
+
+  --ease-out: cubic-bezier(.23, 1, .32, 1);
+  --ease-expo: cubic-bezier(.16, 1, .3, 1);
+  --dur-press: 160ms;
+  --dur-ui: 240ms;
+  --dur-in: 600ms;
+  --in-blur: calc(var(--u) * 12);
+  --in-y: calc(var(--u) * 16);
+  --press: .97;
+}
+@media (max-width: 767px) {
+  :root { --u: calc(100vw / 430); --t-s: 13px; --t-m: 16px; --t-l: max(24px, calc(var(--u) * 28)); --d-2: 40px; --edge: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-press: 0ms; --dur-ui: 0ms; --dur-in: 0ms; --in-blur: 0px; --in-y: 0px; }
+}
+
+/* ── base ── */
+*, *::before, *::after { box-sizing: border-box; }
+html { background: var(--site); }
+html, body { overflow-x: clip; }
+body {
+  margin: 0;
+  font: 400 var(--t-m) / var(--lh-m) var(--font-text);
+  letter-spacing: var(--tr-m);
+  color: var(--ink-1);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+a { color: inherit; text-decoration: none; }
+h1, h2, h3, p, ul, ol, dl, dd { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+button, input, select { font: inherit; letter-spacing: inherit; color: inherit; }
+[hidden] { display: none !important; }
+.pix { font-family: var(--font-pixel); letter-spacing: 0; font-weight: 400; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.num { font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 2px solid var(--lavender); outline-offset: 3px; }
+[data-sq]:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--lavender); }
+.btn--main:focus-visible, .hd__btn--main:focus-visible { box-shadow: inset 0 0 0 2px var(--bg), inset 0 0 0 4px var(--yellow); }
+.skip { position: fixed; left: 12px; top: 12px; z-index: 20; display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 16px; border-radius: 10px; background: var(--yellow); color: var(--bg); font-size: var(--t-s); font-weight: 500; transform: translateY(-200%); }
+.skip:focus-visible { transform: none; outline: 2px solid var(--ink-1); outline-offset: 2px; }
+
+/* the backdrop: the bust's colours as the site's dot field, so the glass has something to sit on */
+.glow {
+  position: fixed;
+  z-index: 0;
+  right: -14vw;
+  top: -22vh;
+  width: min(120vh, 130vw);
+  height: 92vh;
+  pointer-events: none;
+  opacity: .5;
+  background:
+    radial-gradient(20% 28% at 50% 34%, rgba(200, 169, 235, .95), rgba(200, 169, 235, 0) 100%),
+    radial-gradient(50% 42% at 50% 100%, rgba(223, 227, 137, .75), rgba(223, 227, 137, 0) 100%),
+    radial-gradient(30% 22% at 50% 62%, rgba(194, 176, 215, .7), rgba(194, 176, 215, 0) 100%);
+  -webkit-mask: radial-gradient(circle, #000 1.2px, transparent 1.7px) 0 0 / 4px 4px;
+  mask: radial-gradient(circle, #000 1.2px, transparent 1.7px) 0 0 / 4px 4px;
+}
+.glow--low { right: auto; left: -30vw; top: auto; bottom: -46vh; opacity: .22; }
+
+/* ── the design system's pieces ── */
+.badge {
+  display: inline-flex; align-items: center; gap: var(--s8);
+  height: calc(var(--u) * 32); min-height: 28px; padding: 0 var(--s12);
+  border-radius: var(--r-s);
+  background: rgba(252, 252, 252, .14);
+  -webkit-backdrop-filter: var(--chip-blur); backdrop-filter: var(--chip-blur);
+  font-size: var(--t-s); font-weight: 500; line-height: 1; letter-spacing: var(--tr-s);
+  color: var(--ink-1); white-space: nowrap;
+}
+.badge__dot { flex: none; width: max(6px, calc(var(--u) * 6)); height: max(6px, calc(var(--u) * 6)); border-radius: 50%; background: var(--lavender); }
+.badge__dot--live { animation: hd-pulse 1.8s ease-in-out infinite; }
+.badge__dot--now { background: var(--yellow); }
+.badge__dot--off { background: var(--ink-3); }
+.badge--quiet { color: #c4c4ca; font-weight: 400; }
+
+.btn, .hd__btn {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  height: max(var(--tap), calc(var(--u) * 40)); padding: 0 var(--s16);
+  border: 0; border-radius: calc(var(--r-m) - 4px);
+  font-size: var(--t-s); font-weight: 500; line-height: 1; white-space: nowrap;
+  cursor: pointer;
+  transition: transform var(--dur-press) var(--ease-out), background-color var(--dur-ui) var(--ease-out), opacity var(--dur-ui) var(--ease-out);
+}
+.btn:active, .hd__btn:active { transform: scale(var(--press)); }
+.btn--card, .hd__btn--card { background: #46464d; color: var(--ink-1); }
+.btn--main, .hd__btn--main { background: var(--yellow); color: var(--bg); }
+.btn--quiet { background: var(--fill-2); color: var(--ink-1); }
+.btn:disabled { opacity: .38; cursor: not-allowed; transform: none; }
+@media (hover: hover) and (pointer: fine) {
+  .btn--card:not(:disabled):hover, .hd__btn--card:hover { background: #52525a; }
+  .btn--main:not(:disabled):hover, .hd__btn--main:hover { background: #ecf04a; }
+  .btn--quiet:not(:disabled):hover { background: var(--fill-3); }
+}
+
+/* ── header: the site's compact glass bar ── */
+.hd {
+  --hd-inset: 4px;
+  --hd-tile: max(var(--tap), calc(var(--u) * 40));
+  position: fixed; top: 12px; left: 0; right: 0; z-index: 10;
+  width: max-content; max-width: calc(100% - 24px); margin: 0 auto;
+  font-size: var(--t-s); font-weight: 500; line-height: 1; white-space: nowrap;
+}
+.hd__bar {
+  display: flex; align-items: center;
+  height: calc(var(--hd-tile) + var(--hd-inset) * 2); padding: var(--hd-inset);
+  border-radius: var(--r-m);
+  --hd-ink: #c4c4ca;
+  background: rgba(64, 64, 72, .55);
+  -webkit-backdrop-filter: blur(calc(var(--u) * 24)) saturate(1.4) brightness(.5);
+  backdrop-filter: blur(calc(var(--u) * 24)) saturate(1.4) brightness(.5);
+}
+.hd__tile { flex: none; display: grid; place-items: center; width: var(--hd-tile); height: var(--hd-tile); border-radius: calc(var(--r-m) - var(--hd-inset)); background: #46464d; }
+.mark { display: grid; grid-template-columns: repeat(3, max(4px, var(--s4))); gap: max(3px, calc(var(--u) * 3)); }
+.mark i { width: max(4px, var(--s4)); height: max(4px, var(--s4)); background: var(--ink-3); }
+.mark i:nth-child(2n) { background: var(--ink-2); }
+.mark i:nth-child(5) { background: var(--yellow); }
+.hd__clock { margin-left: var(--s12); font-size: var(--t-m); font-weight: 400; letter-spacing: var(--tr-m); font-variant-numeric: tabular-nums; color: var(--ink-1); }
+.hd__sec, .hd__utc { color: var(--hd-ink); }
+.hd__utc { margin-left: .35em; font-size: var(--t-s); }
+.hd__rule { flex: none; width: 1px; height: calc(var(--u) * 16); margin: 0 var(--s16); background: rgba(252, 252, 252, .2); }
+.hd__status { display: inline-flex; align-items: center; gap: var(--s8); color: var(--hd-ink); }
+.hd__dot { width: max(6px, calc(var(--u) * 6)); height: max(6px, calc(var(--u) * 6)); border-radius: 50%; background: var(--lavender); animation: hd-pulse 1.8s ease-in-out infinite; }
+.hd__dot.is-off { background: var(--ink-3); animation: none; }
+@keyframes hd-pulse { 50% { opacity: .35; } }
+.hd__nav { display: flex; gap: var(--s4); }
+.hd__nav a { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--s8); border-radius: calc(var(--r-m) - var(--hd-inset)); color: var(--hd-ink); transition: color var(--dur-ui) var(--ease-out); }
+.hd__nav + .hd__btn { margin-left: var(--s8); }
+.hd__btn + .hd__btn { margin-left: var(--hd-inset); }
+.hd__menu { display: none; }
+@media (hover: hover) and (pointer: fine) { .hd__nav a:hover { color: var(--ink-1); } }
+.hd__sheet {
+  position: absolute; top: calc(100% + 8px); left: 0; right: 0;
+  display: grid; padding: 8px; border-radius: var(--r-l);
+  background: rgba(24, 24, 28, .86);
+  -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter);
+}
+.hd__sheet a { display: flex; align-items: center; min-height: 48px; padding: 0 12px; border-radius: 10px; font-size: var(--t-m); font-weight: 400; color: var(--ink-1); }
+.hd__sheet a + a { box-shadow: inset 0 1px 0 var(--fill-1); }
+
+/* ── the page ── */
+.app {
+  position: relative; z-index: 1;
+  display: grid; gap: var(--s16);
+  width: min(calc(var(--u) * 1180), calc(100vw - var(--edge) * 2));
+  margin: 0 auto;
+  padding: calc(88px + var(--s48)) 0 var(--s72);
+}
+.intro { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, calc(var(--u) * 430)); gap: var(--s32) var(--s48); align-items: end; margin-bottom: var(--s32); }
+.intro:has(> #pGuide[hidden]) { grid-template-columns: minmax(0, 1fr); }
+.intro__head { display: grid; gap: var(--s24); align-content: end; }
+.eyebrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s16); font-size: var(--t-s); line-height: var(--lh-s); color: var(--ink-3); }
+.title { max-width: 22ch; font-size: var(--t-l); font-weight: 400; line-height: var(--lh-l); letter-spacing: var(--tr-l); color: var(--ink-1); text-wrap: balance; }
+.title .sub { display: block; color: var(--ink-3); }
+.title .pix { font-size: .96em; }
+.notice { max-width: 62ch; font-size: var(--t-s); line-height: var(--lh-s); color: var(--ink-2); }
+.notice b { font-weight: 500; color: var(--ink-1); }
+.notice a { color: var(--ink-1); text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 3px; }
+
+.cols { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--s16); align-items: start; }
+.col { display: grid; gap: var(--s16); }
+
+/* a glass panel */
+.panel {
+  display: grid; gap: var(--s24); align-content: start;
+  padding: var(--s24);
+  border-radius: var(--r-l);
+  background: rgba(40, 40, 44, .56);
+  --ink-3: #9a9aa0;
+  -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter);
+}
+.panel--solid { background: rgba(22, 22, 25, .82); }
+.panel--test { background: rgba(200, 169, 235, .07); }
+.panel__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s12) var(--s16); }
+.panel__title { font-size: var(--t-m); font-weight: 500; line-height: var(--lh-m); letter-spacing: var(--tr-m); color: var(--ink-1); }
+.panel__text { margin-top: calc(var(--s12) * -1); font-size: var(--t-s); line-height: var(--lh-s); color: var(--ink-2); }
+.panel__note { font-size: var(--t-s); line-height: var(--lh-s); color: var(--ink-2); }
+.panel__note b { font-weight: 500; color: var(--ink-1); }
+
+/* the segmented control */
+.seg { display: inline-flex; flex-wrap: wrap; gap: var(--s4); padding: var(--s4); border-radius: var(--r-s); background: var(--fill-1); justify-self: start; }
+.seg__btn { min-height: 36px; padding: 0 var(--s12); border: 0; border-radius: var(--r-xs); background: transparent; font: 500 var(--t-s) / 1 var(--font-text); color: var(--ink-2); cursor: pointer; transition: background-color var(--dur-ui) var(--ease-out), color var(--dur-ui) var(--ease-out); }
+.seg__btn[aria-pressed="true"] { background: var(--fill-2); color: var(--ink-1); }
+.seg__btn:focus-visible { outline: 2px solid var(--lavender); outline-offset: 0; box-shadow: none; }
+@media (hover: hover) and (pointer: fine) { .seg__btn[aria-pressed="false"]:hover { color: var(--ink-1); } }
+@media (pointer: coarse) { .seg__btn { min-height: var(--tap); } }
+.seg--wide { display: flex; justify-self: stretch; }
+.seg--wide .seg__btn { flex: 1; }
+
+/* NAV: the one big pixel number */
+.navrow { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s8) var(--s16); }
+.navbig { font: 400 clamp(64px, calc(var(--u) * 112), 132px) / .86 var(--font-pixel); letter-spacing: 0; font-variant-numeric: tabular-nums; color: var(--ink-1); }
+.navunit { font-size: var(--t-s); color: var(--ink-2); }
+.stats { display: flex; flex-wrap: wrap; gap: var(--s16) var(--s32); }
+.stat { display: grid; gap: var(--s8); }
+.stat__value { font: 400 var(--t-l) / 1 var(--font-pixel); letter-spacing: 0; color: var(--ink-1); font-variant-numeric: tabular-nums; }
+.stat__label { font-size: var(--t-s); line-height: var(--lh-s); color: var(--ink-2); }
+
+/* the NAV chart */
+.chart { display: grid; grid-template-columns: 52px minmax(0, 1fr); column-gap: var(--s12); }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart__y { position: relative; font-size: var(--t-s); line-height: 1; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.chart__y span { position: absolute; right: 0; transform: translateY(-50%); }
+.chart__grid { stroke: var(--fill-1); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.chart__area { fill: rgba(200, 169, 235, .08); }
+.chart__line { fill: none; stroke: var(--lavender); stroke-width: 1.75; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.chart__hwm { fill: none; stroke: var(--ink-2); stroke-width: 1; stroke-dasharray: 3 4; vector-effect: non-scaling-stroke; }
+.chart__dot { fill: var(--yellow); }
+.chart__fee { fill: var(--yellow); }
+.legend { display: flex; flex-wrap: wrap; gap: var(--s8) var(--s24); font-size: var(--t-s); line-height: var(--lh-s); color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: var(--s8); }
+.legend i { flex: none; width: 14px; height: 2px; border-radius: 1px; background: var(--c); }
+.legend i.dash { height: 0; border-top: 1px dashed var(--ink-2); background: none; }
+.legend i.tick { width: 2px; height: 8px; background: var(--yellow); }
+
+/* key/value rows */
+.kv { display: grid; }
+.kv div { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s16); padding: var(--s12) 0; border-bottom: 1px solid var(--fill-1); }
+.kv div:first-child { padding-top: 0; }
+.kv div:last-child { border-bottom: 0; padding-bottom: 0; }
+.kv dt { color: var(--ink-2); }
+.kv dt small { display: block; margin-top: 2px; font-size: var(--t-s); color: var(--ink-3); }
+.kv dd { text-align: right; color: var(--ink-1); font-variant-numeric: tabular-nums; }
+.kv dd small { display: block; margin-top: 2px; font-size: var(--t-s); color: var(--ink-3); }
+.kv .is-total { border-top: 1px solid var(--rule); border-bottom: 0; padding-top: var(--s12); }
+.kv .is-total dt, .kv .is-total dd { color: var(--ink-1); font-weight: 500; }
+.kv .is-warn dd { color: var(--yellow); }
+.kv--s { font-size: var(--t-s); }
+
+/* forms */
+.field { display: grid; gap: var(--s8); }
+.field label, .field .label { font-size: var(--t-s); font-weight: 500; color: var(--ink-1); }
+.field__top { display: flex; justify-content: space-between; align-items: center; gap: var(--s12); }
+.hint { font-size: var(--t-s); line-height: var(--lh-s); color: var(--ink-3); }
+.hint b { font-weight: 500; color: var(--ink-1); }
+.input {
+  width: 100%; min-height: 48px; padding: 0 16px;
+  border: 1px solid transparent; border-radius: var(--r-s);
+  background: var(--fill-1);
+  font-size: var(--t-m); color: var(--ink-1);
+  transition: border-color var(--dur-ui) var(--ease-out), background-color var(--dur-ui) var(--ease-out);
+}
+.input::placeholder { color: #8c8c92; }
+.input:focus-visible { outline: none; border-color: var(--lavender); background: var(--fill-2); }
+.select {
+  width: 100%; min-height: 48px; padding: 0 36px 0 14px; border: 0; border-radius: var(--r-s);
+  background: var(--fill-1) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23fcfcfc' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 14px center;
+  -webkit-appearance: none; appearance: none; font-size: var(--t-m); color: var(--ink-1);
+}
+.select:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--lavender); }
+.row { display: flex; flex-wrap: wrap; gap: var(--s8); }
+.row .input { flex: 1 1 150px; min-width: 0; }
+.form__end { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s12) var(--s16); }
+.linkbtn { min-height: 32px; padding: 0 var(--s8); border: 0; border-radius: var(--r-xs); background: var(--fill-1); font-size: var(--t-s); font-weight: 500; color: var(--ink-1); cursor: pointer; }
+.group { display: grid; gap: var(--s8); }
+.group__label { font-size: var(--t-s); color: var(--ink-3); }
+
+/* the guided cycle */
+.guide { display: grid; }
+.guide li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: var(--s12); padding: var(--s12) 0; border-top: 1px solid var(--fill-1); font-size: var(--t-s); line-height: var(--lh-s); color: var(--ink-2); counter-increment: g; }
+.guide { counter-reset: g; }
+.guide li:first-child { border-top: 0; padding-top: 0; }
+.guide li::before { content: counter(g); font: 400 var(--t-s) / var(--lh-s) var(--font-pixel); color: var(--ink-3); }
+.guide li b { font-weight: 500; color: var(--ink-1); }
+.guide li.is-next { color: var(--ink-1); }
+.guide li.is-next::before { color: var(--yellow); }
+.guide li.is-done { color: var(--ink-3); }
+.guide li.is-done b { color: var(--ink-2); font-weight: 400; }
+.guide li.is-done::before { content: ""; width: 14px; height: 14px; margin-top: 2px; border-radius: 50%; background: var(--lavender) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='6'%3E%3Cpath d='M1 3l2 2 4-4' fill='none' stroke='%23121214' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat center; }
+
+/* activity */
+.log { display: grid; max-height: 420px; overflow: auto; overscroll-behavior: contain; }
+.log li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s12); padding: var(--s12) 0; border-top: 1px solid var(--fill-1); font-size: var(--t-s); line-height: var(--lh-s); color: var(--ink-2); overflow-wrap: anywhere; }
+.log li:first-child { border-top: 0; padding-top: 0; }
+.log time { color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.log li.is-key { color: var(--ink-1); }
+.log li.is-bad { color: var(--yellow); }
+.log a { text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 3px; }
+
+/* the result of the last action, where the eye is */
+.toast {
+  position: fixed; left: 50%; bottom: 20px; z-index: 12;
+  display: flex; align-items: center; gap: var(--s12);
+  max-width: min(560px, calc(100vw - 24px)); min-height: 48px; padding: var(--s12) var(--s16) var(--s12) var(--s12);
+  border-radius: var(--r-m);
+  background: rgba(28, 28, 32, .9);
+  -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter);
+  font-size: var(--t-s); line-height: var(--lh-s); color: var(--ink-1);
+  transform: translateX(-50%);
+  animation: toast-in 420ms var(--ease-expo);
+}
+.toast.is-bad { color: var(--yellow); }
+.toast__mark { position: relative; flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--lavender); }
+.toast__mark::after { content: ""; position: absolute; left: 34%; top: 24%; width: 26%; height: 44%; border: solid var(--bg); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.toast.is-bad .toast__mark { background: var(--yellow); }
+.toast.is-bad .toast__mark::after { left: 45%; top: 22%; width: 0; height: 36%; border-width: 0 0 0 2px; transform: none; box-shadow: 0 8px 0 -0px var(--bg); }
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 12px); filter: blur(6px); } }
+
+/* footer: the site's */
+.ft { position: relative; z-index: 1; display: grid; gap: var(--s24); padding: var(--s48) var(--edge) var(--s32); background: var(--site); box-shadow: inset 0 1px 0 var(--rule); font-size: var(--t-s); color: var(--ink-3); }
+.ft__top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s16) var(--s48); }
+.ft__name { font: 400 var(--t-l) / 1 var(--font-pixel); letter-spacing: 0; color: var(--ink-1); }
+.ft__nav { display: flex; flex-wrap: wrap; gap: 0 var(--s8); }
+.ft__nav a, .ft__ely { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--s8); border-radius: 8px; color: var(--ink-2); }
+.ft__ely { color: var(--ink-1); gap: var(--s8); }
+@media (hover: hover) and (pointer: fine) { .ft__nav a:hover, .ft__ely:hover { color: var(--ink-1); } }
+.ft__legal { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s8) var(--s24); padding-top: var(--s24); box-shadow: inset 0 1px 0 var(--fill-1); }
+
+/* entrance, once */
+.js .hd { animation: hd-in var(--dur-in) var(--ease-expo) backwards; }
+@keyframes hd-in { from { opacity: 0; transform: translateY(calc(var(--in-y) * -1)); filter: blur(var(--in-blur)); } }
+.js .rise { animation: block-in var(--dur-in) var(--ease-expo) backwards; animation-delay: calc(var(--d, 0) * 1ms); }
+@keyframes block-in { from { opacity: 0; transform: translateY(var(--in-y)); filter: blur(var(--in-blur)); } }
+.flash { animation: flash 900ms var(--ease-out); }
+@keyframes flash { from { color: var(--yellow); } }
+
+/* narrower */
+@media (max-width: 1100px) { .hd__status, .hd__rule--status { display: none; } }
+@media (max-width: 1023px) {
+  .intro { grid-template-columns: 1fr; align-items: start; }
+  .cols { grid-template-columns: 1fr; }
+  .col { display: contents; }
+  #pNav { order: 1; } #pYou { order: 2; } #pTrade { order: 3; } #pTest { order: 4; } #pSettle { order: 5; } #pMoney { order: 6; } #pTrader { order: 7; } #pLog { order: 8; }
+}
+@media (max-width: 767px) {
+  .hd { top: 8px; left: 8px; right: 8px; width: auto; max-width: none; margin: 0; }
+  .hd__bar { flex: 1; }
+  .hd__rule, .hd__nav, .hd__sec { display: none; }
+  .hd__bar .hd__menu { display: inline-flex; margin-left: auto; }
+  .app { padding-top: calc(72px + var(--s32)); }
+  .intro { margin-bottom: var(--s8); }
+  .panel { padding: 20px 16px; }
+  .ft { padding: 32px var(--edge); }
+  .toast { bottom: 12px; }
+}
+@media (max-width: 359px) { .hd__clock { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .js .hd, .js .rise, .toast, .flash { animation: none; }
+  .hd__dot, .badge__dot--live { animation: none; }
+  .btn, .hd__btn { transition: none; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the app</a>
+<div class="glow" aria-hidden="true"></div>
+<div class="glow glow--low" aria-hidden="true"></div>
+
+<!-- header: the site's glass bar. The clock is the chain's (in the demo, the demo's), in UTC: the window opens at 00:00 -->
+<header class="hd" data-header>
+  <div class="hd__bar" data-sq>
+    <a class="hd__tile" href="../" aria-label="PROXY, back to the site" data-sq><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></a>
+    <time class="hd__clock" id="clock" title="Chain time, UTC"><span id="clockHm">00:00</span><span class="hd__sec" id="clockS">:00</span><span class="hd__utc">UTC</span></time>
+    <i class="hd__rule" aria-hidden="true"></i>
+    <span class="hd__status"><i class="hd__dot" id="netDot" aria-hidden="true"></i><span id="netText">Demo</span></span>
+    <i class="hd__rule hd__rule--status" aria-hidden="true"></i>
+    <nav class="hd__nav" aria-label="PROXY site">
+      <a href="../#roster">Roster</a>
+      <a href="../#how">How it works</a>
+      <a href="../#risks">Risks</a>
+    </nav>
+    <button class="hd__btn hd__btn--card hd__menu" type="button" aria-expanded="false" aria-controls="menu" data-sq>Menu</button>
+    <button class="hd__btn hd__btn--card" type="button" id="resetBtn" data-sq>Reset demo</button>
+    <button class="hd__btn hd__btn--main" type="button" id="connectBtn" data-sq hidden>Connect wallet</button>
+  </div>
+  <nav class="hd__sheet" id="menu" aria-label="PROXY site" hidden>
+    <a href="../">PROXY home</a>
+    <a href="../#roster">Roster</a>
+    <a href="../#how">How it works</a>
+    <a href="../#risks">Risks</a>
+  </nav>
+</header>
+
+<main class="app" id="main">
+  <section class="intro" aria-labelledby="title">
+    <div class="intro__head rise">
+      <p class="eyebrow"><span class="badge" data-sq><i class="badge__dot" aria-hidden="true"></i>App</span><span id="modeText">Demo, running in your browser</span></p>
+      <h1 class="title" id="title"><span id="titleMain">Create and redeem <span class="pix" data-sym>pDEMO</span> at NAV.</span> <span class="sub" id="titleSub">A working model of the PROXY contracts. No wallet and no real money.</span></h1>
+      <p class="notice" id="notice"><b>Demo.</b> The contract logic runs in your browser, with the same maths and the same checks. HyperCore and the trader are simulated, and nothing touches a real network.</p>
+      <div class="seg" id="modeSeg" role="group" aria-label="Where to run" hidden>
+        <button class="seg__btn" type="button" data-mode="demo">Demo</button>
+        <button class="seg__btn" type="button" data-mode="testnet">HyperEVM testnet</button>
+      </div>
+    </div>
+    <article class="panel rise" id="pGuide" data-sq style="--d: 80">
+      <div class="panel__head"><h2 class="panel__title">Try a full cycle</h2><span class="badge badge--quiet" id="guideCount" data-sq>0 of 5</span></div>
+      <ol class="guide" id="guide">
+        <li><span>As the AP, <b>jump to the window</b> and create 100,000 USDC of <span data-sym>pDEMO</span>.</span></li>
+        <li><span><b>Jump past the window</b> and settle until there’s nothing to move.</span></li>
+        <li><span>Give the trader a <b>10% gain</b> on HyperCore.</span></li>
+        <li><span><b>Jump to the next window</b> and redeem 50,000 <span data-sym>pDEMO</span>. Today’s fee comes off first.</span></li>
+        <li><span><b>Settle</b> again to bring the USDC back, then <b>claim</b> it.</span></li>
+      </ol>
+    </article>
+  </section>
+
+  <div class="cols">
+    <div class="col">
+      <article class="panel panel--solid rise" id="pNav" data-sq style="--d: 120" aria-labelledby="navLabel">
+        <div class="panel__head">
+          <span class="badge" id="navLabel" data-sq><i class="badge__dot badge__dot--live" aria-hidden="true"></i>NAV, every block</span>
+          <span class="badge badge--quiet" id="winBadge" data-sq><i class="badge__dot" id="winDot" aria-hidden="true"></i><span id="winText">Window</span></span>
+        </div>
+        <div class="navrow"><span class="navbig" id="navBig">–</span><span class="navunit">USDC per <span class="pix" data-sym>pDEMO</span></span></div>
+        <p class="panel__note" id="navNote"></p>
+        <div class="stats">
+          <div class="stat"><span class="stat__value" id="sEquity">–</span><span class="stat__label">Equity, USDC</span></div>
+          <div class="stat"><span class="stat__value" id="sSupply">–</span><span class="stat__label">Tokens in issue</span></div>
+          <div class="stat"><span class="stat__value" id="sHwm">–</span><span class="stat__label">High-water mark</span></div>
+          <div class="stat"><span class="stat__value" id="sStake">–</span><span class="stat__label">Trader’s stake, min 5%</span></div>
+        </div>
+        <div class="chart" aria-hidden="true"><div class="chart__y" id="chartY"></div><svg id="chartSvg" viewBox="0 0 600 140" focusable="false"></svg></div>
+        <div class="legend"><span><i style="--c: var(--lavender)"></i>NAV, this session</span><span><i class="dash"></i>High-water mark</span><span><i class="tick"></i>Fee charged</span></div>
+      </article>
+
+      <article class="panel rise" id="pMoney" data-sq style="--d: 200">
+        <div class="panel__head"><h2 class="panel__title">Where the money is</h2><span class="badge badge--quiet" data-sq>Equity adds these up</span></div>
+        <dl class="kv" id="money"></dl>
+        <dl class="kv kv--s" id="acct"></dl>
+      </article>
+
+      <article class="panel rise" id="pTrader" data-sq style="--d: 240">
+        <div class="panel__head"><h2 class="panel__title">Trader</h2><span class="badge badge--quiet" id="traderBadge" data-sq>Only the trader</span></div>
+        <p class="panel__text">The trader’s stake stays locked here until the account closes. They trade through an API wallet that can place orders but can’t withdraw.</p>
+        <div class="field">
+          <label for="stakeIn">Add to the stake, USDC</label>
+          <div class="row"><input class="input num" id="stakeIn" inputmode="decimal" placeholder="10,000" autocomplete="off"><button class="btn btn--card" type="button" id="stakeGo" data-sq>Add stake</button></div>
+          <p class="hint">Goes in at NAV, in the window.</p>
+        </div>
+        <div class="field">
+          <label for="agentIn">API wallet</label>
+          <div class="row"><input class="input" id="agentIn" placeholder="0x…" spellcheck="false" autocomplete="off"><button class="btn btn--card" type="button" id="agentGo" data-sq>Approve</button></div>
+        </div>
+        <div class="row"><button class="btn btn--card" type="button" id="noticeGo" data-sq>Give 30 days’ notice</button><button class="btn btn--card" type="button" id="releaseGo" data-sq>Release stake</button></div>
+        <p class="hint" id="noticeHint">After notice no new tokens are created, and every holder can redeem at the window.</p>
+      </article>
+
+      <article class="panel rise" id="pLog" data-sq style="--d: 280">
+        <div class="panel__head"><h2 class="panel__title">Activity</h2><span class="badge badge--quiet" data-sq>This session</span></div>
+        <ol class="log" id="log" aria-live="polite"></ol>
+      </article>
+    </div>
+
+    <div class="col">
+      <article class="panel panel--solid rise" id="pYou" data-sq style="--d: 160">
+        <div class="panel__head"><h2 class="panel__title">You</h2><span class="badge badge--quiet" id="roleBadge" data-sq>–</span></div>
+        <div id="who"></div>
+        <dl class="kv" id="mine"></dl>
+        <div class="form__end"><button class="btn btn--card" type="button" id="claimGo" data-sq>Claim USDC</button><p class="hint" id="claimHint"></p></div>
+      </article>
+
+      <article class="panel panel--solid rise" id="pTrade" data-sq style="--d: 200">
+        <div class="panel__head"><h2 class="panel__title">Create or redeem at NAV</h2><span class="badge badge--quiet" data-sq id="tradeBadge">APs, in the window</span></div>
+        <div class="seg seg--wide" role="group" aria-label="Create or redeem">
+          <button class="seg__btn" type="button" aria-pressed="true" data-tab="create">Create</button>
+          <button class="seg__btn" type="button" aria-pressed="false" data-tab="redeem">Redeem</button>
+        </div>
+        <div class="field" id="fCreate">
+          <label for="createIn">USDC to pay</label>
+          <input class="input num" id="createIn" inputmode="decimal" placeholder="100,000" autocomplete="off">
+          <p class="hint" id="createEst">New tokens at NAV.</p>
+        </div>
+        <div class="field" id="fRedeem" hidden>
+          <div class="field__top"><label for="redeemIn">Tokens to redeem</label><button class="linkbtn" type="button" id="redeemMax">Max</button></div>
+          <input class="input num" id="redeemIn" inputmode="decimal" placeholder="50,000" autocomplete="off">
+          <p class="hint" id="redeemEst">USDC at NAV.</p>
+        </div>
+        <div class="form__end"><button class="btn btn--main" type="button" id="tradeGo" data-sq>Create</button><p class="hint" id="tradeHint"></p></div>
+      </article>
+
+      <article class="panel panel--test rise" id="pTest" data-sq style="--d: 240">
+        <div class="panel__head"><h2 class="panel__title" id="testTitle">Demo controls</h2><span class="badge badge--quiet" id="testBadge" data-sq>Simulation only</span></div>
+        <div class="group">
+          <p class="group__label">Clock</p>
+          <div class="row"><button class="btn btn--quiet" type="button" id="warpOpen" data-sq>Jump to the window</button><button class="btn btn--quiet" type="button" id="warpClose" data-sq>Jump past it</button><button class="btn btn--quiet" type="button" id="warpEnd" data-sq hidden>Jump to the close</button></div>
+        </div>
+        <div class="group" id="gMarket">
+          <p class="group__label">The trader’s results on HyperCore</p>
+          <div class="row"><button class="btn btn--quiet" type="button" id="pnlUp" data-sq>Gain 10%</button><button class="btn btn--quiet" type="button" id="pnlDown" data-sq>Lose 10%</button></div>
+        </div>
+        <div class="group" id="gMargin">
+          <p class="group__label">Margin the trader has in open positions</p>
+          <div class="seg" role="group" aria-label="Margin in use">
+            <button class="seg__btn" type="button" aria-pressed="true" data-margin="0">Little</button>
+            <button class="seg__btn" type="button" aria-pressed="false" data-margin="1">All of it</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="panel rise" id="pSettle" data-sq style="--d: 280">
+        <div class="panel__head"><h2 class="panel__title">Settle</h2><span class="badge badge--quiet" id="nextStep" data-sq>–</span></div>
+        <p class="panel__text">Moves USDC between HyperEVM and the trading account on HyperCore, one step per call, so redemptions get paid and the rest gets traded. Anyone can run it outside the window.</p>
+        <div class="row"><button class="btn btn--card" type="button" id="settleGo" data-sq>Settle one step</button><button class="btn btn--card" type="button" id="keeperGo" data-sq>Run until done</button></div>
+        <div class="field">
+          <label for="gasIn">Add HYPE on HyperCore</label>
+          <div class="row"><input class="input num" id="gasIn" inputmode="decimal" placeholder="0.05" autocomplete="off"><button class="btn btn--card" type="button" id="gasGo" data-sq>Add HYPE</button></div>
+          <p class="hint" id="gasHint">Pays HyperCore’s fee for sending USDC back to HyperEVM. Anyone can top it up.</p>
+        </div>
+      </article>
+    </div>
+  </div>
+</main>
+
+<footer class="ft">
+  <div class="ft__top">
+    <a class="ft__name" href="../">PROXY</a>
+    <nav class="ft__nav" aria-label="Footer">
+      <a href="../#roster">Roster</a>
+      <a href="../#how">How it works</a>
+      <a href="../#traders">For traders</a>
+      <a href="../#risks">Risks</a>
+    </nav>
+    <a class="ft__ely" href="https://elysium.kinetiq.xyz" rel="noopener">Built for Elysium<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M2 8 8 2M3 2h5v5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></a>
+  </div>
+  <div class="ft__legal">
+    <p>Not an offer or investment advice.</p>
+    <p id="legal">The demo is a simulation and its trader is fictional. The contracts haven’t been audited.</p>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite" data-sq hidden><span class="toast__mark" aria-hidden="true"></span><span id="toastText"></span></div>
+
+<script>
+(() => {
+'use strict';
+const $ = (id) => document.getElementById(id);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const run = (name, fn) => { try { return fn(); } catch (e) { console.warn(`${name} off:`, e); return null; } };
+
+// ── settings ──
+// After a deploy to HyperEVM testnet, put the ProxyAccount address here and the app offers it next to the demo.
+const TESTNET_ACCOUNT = '';
+const NET = { chainId: '0x3e6', chainName: 'HyperEVM testnet', rpcUrls: ['https://rpc.hyperliquid-testnet.xyz/evm'], nativeCurrency: { name: 'HYPE', symbol: 'HYPE', decimals: 18 } };
+const EXPLORER = ''; // a HyperEVM testnet explorer, to link transactions in the activity list
+const DAY = 86400;
+const U6 = 10n ** 6n, ONE = 10n ** 18n;
+const ZERO_ADDR = '0x0000000000000000000000000000000000000000';
+const MIN_CORE_GAS = 500000n; // HYPE, 8 dp: the contract's MIN_CORE_GAS
+const STEP = ['Nothing to move', 'Waiting for money in flight', 'HyperEVM → HyperCore', 'HyperCore spot → perp', 'HyperCore perp → spot', 'HyperCore → HyperEVM', 'Waiting for the trader to free margin', 'HyperCore hasn’t created the account yet', 'Setting separate spot and perp balances', 'Needs HYPE on HyperCore'];
+const KEEPER_STOPS = new Set([0, 6, 7, 9]);
+const SENDS_NOTHING = new Set([0, 1, 6, 7, 9]);
+
+// ── numbers ──
+function fmt(v, dp, show = 2) {
+  const neg = v < 0n; if (neg) v = -v;
+  const s = v.toString().padStart(dp + 1, '0');
+  const int = s.slice(0, s.length - dp).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const frac = s.slice(s.length - dp).slice(0, show);
+  return (neg ? '−' : '') + int + (show ? '.' + frac : '');
+}
+function plain(v, dp) {
+  const s = v.toString().padStart(dp + 1, '0');
+  const i = s.slice(0, s.length - dp), f = s.slice(s.length - dp).replace(/0+$/, '');
+  return f ? `${i}.${f}` : i;
+}
+function parse(str, dp) {
+  str = String(str).trim().replace(/[,\s]/g, '');
+  if (!/^\d*(\.\d*)?$/.test(str) || str === '' || str === '.') throw new Error('Enter an amount.');
+  const [i, f = ''] = str.split('.');
+  if (f.length > dp) throw new Error(`Use at most ${dp} decimals.`);
+  return BigInt(i || '0') * 10n ** BigInt(dp) + BigInt((f + '0'.repeat(dp)).slice(0, dp) || '0');
+}
+const tryParse = (str, dp) => { try { return parse(str, dp); } catch { return null; } };
+const percent = (a, b) => (b ? fmt(a * 10000n / b, 2, 2) : '0.00');
+const short = (a) => (a ? a.slice(0, 6) + '…' + a.slice(-4) : '');
+const pad = (v) => String(v).padStart(2, '0');
+const hms = (s) => { s = Math.max(0, Math.floor(s)); return `${pad(Math.floor(s / 3600))}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`; };
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const stamp = (t) => { const d = new Date(t * 1000); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]}, ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`; };
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ══════════════════════════════════════════════════════════════════════════════════════════════════════
+// The demo engine: src/ProxyAccount.sol, line for line, in BigInt (same integer maths, same checks in the
+// same order), plus the test suite's HyperCore stand-in, which runs queued actions at the end of each block.
+// Every user action is one transaction in a new block; a failed check undoes the whole transaction.
+// ══════════════════════════════════════════════════════════════════════════════════════════════════════
+function makeModel() {
+  const WINDOW = 1800, NOTICE = 30 * DAY, SEND_TIMEOUT = 3600;
+  const BPS = 10000n, FEE_BPS = 1500n, STAKE_BPS = 500n, INITIAL_NAV = 1000000n;
+  const MIN_MOVE = 1000000n, LANDING_SLACK = 1000000n, EVM_SEND_FEE = 20000n;
+  const AGENT = '0x5ea7c0a2b9d14e8f3a6c1b0d9e2f4a7c8b3d6e1f'; // the fictional trader's API wallet
+  const E = {
+    zero: 'Enter an amount above zero.',
+    trader: 'Only the trader can do this. Switch to Trader under You.',
+    apCreate: 'Only authorized participants (APs) create tokens. Switch to AP under You.',
+    apRedeem: 'Only APs redeem until the trader gives notice. Holders sell on Elysium instead.',
+    shut: 'The window is closed. It opens every day at 00:00 UTC.',
+    open: 'Settle waits until the window closes.',
+    leaving: 'The trader has given notice, so no new tokens are created.',
+    notice2: 'The trader has already given notice.',
+    notClosed: 'The account closes 30 days after notice. Not yet.',
+    closed: 'The account has closed.',
+    notLive: 'Not live yet: the trader still has to approve an API wallet.',
+    noNav: 'NAV is zero.',
+    slip: 'NAV moved past your limit. Try again.',
+    tokens: 'You don’t hold that many tokens.',
+    stake: 'That would take the trader’s stake under 5% of supply.',
+    noCore: 'HyperCore hasn’t created this account yet.',
+    usdc: 'You don’t have that much USDC.',
+    addr: 'That isn’t an address.',
+  };
+  const fail = (m) => { throw new Error(m); };
+  const min = (a, b) => (a < b ? a : b);
+  let s;
+
+  // the clock: demo time runs at real speed, and the jumps move it
+  const realNow = () => Date.now() / 1000;
+  const now = () => s.clock + (realNow() - s.real);
+  const setClock = (t) => { s.clock = t; s.real = realNow(); };
+
+  function reset() {
+    const t = Math.floor(realNow());
+    s = {
+      clock: t, real: realNow(), t, block: 1,
+      // the trader staked 50,000 USDC at NAV 1; an AP created 5,000 more earlier and sold them to a holder on Elysium
+      supply: 55000n * ONE,
+      tok: { account: 50000n * ONE, ap: 0n, holder: 5000n * ONE, trader: 0n },
+      usdc: { account: 0n, ap: 1000000n * U6, holder: 2500n * U6, trader: 25000n * U6 },
+      owed: { ap: 0n, holder: 0n, trader: 0n },
+      hwm: INITIAL_NAV, lastFeeDay: Math.floor(t / DAY), stake: 50000n * ONE, closesAt: 0, totalOwed: 0n,
+      toCore: { amount: 0n, spotBase: 0n, sentAt: 0 },
+      toEvm: { amount: 0n, spotAtSend: 0n, evmBase: 0n, sentAt: 0 },
+      lastCoreActionBlock: 0, standardMode: true, agent: AGENT,
+      core: { exists: true, mode: 1, perp: 55000n * U6, lockMargin: false, spot8: 0n, hype8: 5000000n, agent: AGENT, queue: [] },
+      fee: null, expired: null, lost: 0n,
+      history: [], guide: [false, false, false, false, false],
+    };
+    s.history.push({ nav: nav(), hwm: s.hwm, fee: false });
+  }
+
+  // ── reads (the contract's views) ──
+  const inWindow = () => s.t % DAY < WINDOW;
+  const isClosed = () => s.closesAt !== 0 && s.t >= s.closesAt;
+  const coreSpot = () => s.core.spot8 / 100n;
+  const withdrawable = () => { if (s.core.lockMargin) return 0n; return s.core.perp > 0n ? s.core.perp : 0n; };
+  function pendingToCore() {
+    const a = s.toCore.amount; if (a === 0n) return 0n;
+    const spot = coreSpot();
+    const credited = spot > s.toCore.spotBase ? spot - s.toCore.spotBase : 0n;
+    if (credited + LANDING_SLACK >= a) return 0n;
+    return a - credited;
+  }
+  function pendingToEvm() {
+    const a = s.toEvm.amount; if (a === 0n) return 0n;
+    if (coreSpot() + a > s.toEvm.spotAtSend) return 0n; // not debited yet: still counted in coreSpot
+    const arrived = s.usdc.account - s.toEvm.evmBase;
+    if (arrived >= a) return 0n;
+    return arrived > 0n ? a - arrived : a;
+  }
+  function equity() {
+    const assets = s.core.perp + coreSpot() + s.usdc.account + pendingToCore() + pendingToEvm();
+    const e = assets - s.totalOwed;
+    return e > 0n ? e : 0n;
+  }
+  const nav = () => (s.supply === 0n ? INITIAL_NAV : equity() * ONE / s.supply);
+  function windowNav() {
+    if (s.supply === 0n) return INITIAL_NAV;
+    const p = equity() * ONE / s.supply;
+    if (isClosed() || Math.floor(s.t / DAY) <= s.lastFeeDay || p <= s.hwm) return p;
+    return p - (p - s.hwm) * FEE_BPS / BPS;
+  }
+  const capacity = () => { const cap = s.stake * BPS / STAKE_BPS; return cap > s.supply ? cap - s.supply : 0n; };
+
+  // ── tokens and USDC ──
+  const mint = (to, v) => { s.tok[to] = (s.tok[to] || 0n) + v; s.supply += v; };
+  const burn = (from, v) => { s.tok[from] -= v; s.supply -= v; };
+  function pull(from, amount) {
+    if (s.toEvm.amount !== 0n) s.toEvm.evmBase += amount;
+    if ((s.usdc[from] || 0n) < amount) fail(E.usdc);
+    s.usdc[from] -= amount; s.usdc.account += amount;
+  }
+  const push = (to, amount) => { s.usdc.account -= amount; s.usdc[to] = (s.usdc[to] || 0n) + amount; };
+  const queue = (item) => s.core.queue.push(item);
+  const acted = (step, amount) => { s.lastCoreActionBlock = s.block; return [step, amount]; };
+  const equityOrRevert = () => { const e = equity(); if (e === 0n) fail(E.noNav); return e; };
+
+  function chargeFee() {
+    const day = Math.floor(s.t / DAY);
+    if (day <= s.lastFeeDay) return;
+    s.lastFeeDay = day;
+    const sup = s.supply; if (sup === 0n) return;
+    const p = equity() * ONE / sup;
+    if (p <= s.hwm) return;
+    const g = p - s.hwm;
+    const m = sup * g * FEE_BPS / (p * BPS - g * FEE_BPS);
+    const newHwm = p - g * FEE_BPS / BPS;
+    s.hwm = newHwm;
+    s.fee = { before: p, tokens: m, after: newHwm };
+    if (m !== 0n) mint('trader', m);
+  }
+
+  function payOut(who) {
+    const due = s.owed[who] || 0n; if (due === 0n) return 0n;
+    const paid = min(due, s.usdc.account); if (paid === 0n) return 0n;
+    s.owed[who] = due - paid; s.totalOwed -= paid;
+    if (s.toEvm.amount !== 0n) s.toEvm.evmBase -= paid;
+    push(who, paid);
+    return paid;
+  }
+
+  function clearFlights() {
+    if (s.toCore.amount !== 0n) {
+      if (pendingToCore() === 0n) s.toCore = { amount: 0n, spotBase: 0n, sentAt: 0 };
+      else if (s.t >= s.toCore.sentAt + SEND_TIMEOUT) { s.expired = pendingToCore(); s.toCore = { amount: 0n, spotBase: 0n, sentAt: 0 }; }
+    }
+    if (s.toEvm.amount !== 0n) {
+      const debited = coreSpot() + s.toEvm.amount <= s.toEvm.spotAtSend;
+      if (debited && pendingToEvm() === 0n) s.toEvm = { amount: 0n, spotAtSend: 0n, evmBase: 0n, sentAt: 0 };
+      else if (s.t >= s.toEvm.sentAt + SEND_TIMEOUT) { s.expired = debited ? pendingToEvm() : s.toEvm.amount; s.toEvm = { amount: 0n, spotAtSend: 0n, evmBase: 0n, sentAt: 0 }; }
+    }
+  }
+
+  // ── writes (the contract's functions) ──
+  function addStake(who, usdcIn) {
+    if (who !== 'trader') fail(E.trader);
+    if (usdcIn === 0n) fail(E.zero);
+    if (s.closesAt !== 0) fail(E.leaving);
+    let tokens;
+    if (s.supply === 0n) { tokens = usdcIn * ONE / INITIAL_NAV; s.lastFeeDay = Math.floor(s.t / DAY); }
+    else {
+      if (!inWindow()) fail(E.shut);
+      chargeFee();
+      tokens = usdcIn * s.supply / equityOrRevert();
+    }
+    pull(who, usdcIn);
+    mint('account', tokens);
+    s.stake += tokens;
+    return tokens;
+  }
+  function setAgent(who, addr) {
+    if (who !== 'trader') fail(E.trader);
+    if (!/^0x[0-9a-fA-F]{40}$/.test(addr)) fail(E.addr);
+    if (isClosed()) fail(E.closed);
+    if (!s.core.exists) fail(E.noCore);
+    if (!s.standardMode) { s.standardMode = true; queue({ k: 'mode' }); }
+    s.agent = addr;
+    queue({ k: 'agent', addr });
+  }
+  function giveNotice(who) {
+    if (who !== 'trader') fail(E.trader);
+    if (s.closesAt !== 0) fail(E.notice2);
+    s.closesAt = s.t + NOTICE;
+    return s.closesAt;
+  }
+  function releaseStake(who) {
+    if (who !== 'trader') fail(E.trader);
+    if (!isClosed()) fail(E.notClosed);
+    const t = s.stake; s.stake = 0n;
+    s.tok.account -= t; s.tok.trader += t;
+    return t;
+  }
+  function create(who, usdcIn, minTokens) {
+    if (usdcIn === 0n) fail(E.zero);
+    if (who !== 'ap') fail(E.apCreate);
+    if (!inWindow()) fail(E.shut);
+    if (s.closesAt !== 0) fail(E.leaving);
+    if (!s.agent) fail(E.notLive);
+    chargeFee();
+    const sup = s.supply;
+    const tokens = usdcIn * sup / equityOrRevert();
+    if (tokens < minTokens) fail(E.slip);
+    if (s.stake * BPS < (sup + tokens) * STAKE_BPS) fail(E.stake);
+    pull(who, usdcIn);
+    mint(who, tokens);
+    return tokens;
+  }
+  function redeem(who, tokens, minUsdc) {
+    if (tokens === 0n) fail(E.zero);
+    if (!isClosed()) {
+      if (!inWindow()) fail(E.shut);
+      if (s.closesAt === 0 && who !== 'ap') fail(E.apRedeem);
+      chargeFee();
+    }
+    const sup = s.supply;
+    if ((s.tok[who] || 0n) < tokens) fail(E.tokens);
+    const usdcOut = tokens * equity() / sup;
+    if (usdcOut < minUsdc) fail(E.slip);
+    burn(who, tokens);
+    s.owed[who] = (s.owed[who] || 0n) + usdcOut;
+    s.totalOwed += usdcOut;
+    const paid = payOut(who);
+    return { usdcOut, paid };
+  }
+  const claim = (who) => payOut(who);
+  function fundCoreGas(who, wei) {
+    if (wei === 0n) fail(E.zero);
+    if (!s.core.exists) fail(E.noCore);
+    queue({ k: 'hype', hype8: wei / 10n ** 10n });
+  }
+  function settle() {
+    if (inWindow() && !isClosed()) fail(E.open);
+    clearFlights();
+    if (s.toCore.amount !== 0n || s.toEvm.amount !== 0n || s.lastCoreActionBlock === s.block) return [1, 0n];
+    const here = s.usdc.account, due = s.totalOwed, spot = coreSpot();
+    if (spot < MIN_MOVE && here <= due + MIN_MOVE && due <= here) return [0, 0n];
+    if (!s.core.exists) return [7, 0n];
+    if (!s.standardMode) { s.standardMode = true; queue({ k: 'mode' }); return acted(8, 0n); }
+    let amount;
+    if (spot >= MIN_MOVE) {
+      if (due > here) {
+        if (s.core.hype8 < MIN_CORE_GAS) return [9, 0n];
+        amount = min(spot, due - here);
+        s.toEvm = { amount, spotAtSend: spot, evmBase: here, sentAt: s.t };
+        queue({ k: 'send', wei8: amount * 100n });
+        return acted(5, amount);
+      }
+      amount = spot;
+      queue({ k: 'usd', ntl: amount, toPerp: true });
+      return acted(3, amount);
+    }
+    if (here > due + MIN_MOVE) {
+      amount = here - due;
+      s.toCore = { amount, spotBase: spot, sentAt: s.t };
+      s.usdc.account -= amount; // into Circle's deposit wallet, which credits HyperCore after the block
+      queue({ k: 'deposit', amount });
+      return acted(2, amount);
+    }
+    amount = min(due - here, withdrawable());
+    if (amount === 0n) return [6, due - here];
+    queue({ k: 'usd', ntl: amount, toPerp: false });
+    return acted(4, amount);
+  }
+
+  // ── HyperCore: runs what the block queued, after the block. A failed action is dropped, not reverted ──
+  function processCore() {
+    const c = s.core, items = c.queue; c.queue = [];
+    for (const it of items) {
+      if (it.k === 'deposit') { if (c.exists) c.spot8 += it.amount * 100n; else s.lost += it.amount; continue; }
+      if (it.k === 'hype') { if (c.exists) c.hype8 += it.hype8; continue; }
+      if (!c.exists) continue;
+      if (it.k === 'usd') {
+        if (c.mode !== 1) continue;
+        if (it.toPerp) { if (c.spot8 < it.ntl * 100n) continue; c.spot8 -= it.ntl * 100n; c.perp += it.ntl; }
+        else { if (withdrawable() < it.ntl) continue; c.perp -= it.ntl; c.spot8 += it.ntl * 100n; }
+      } else if (it.k === 'send') {
+        if (c.spot8 < it.wei8 || c.hype8 < EVM_SEND_FEE) continue;
+        c.spot8 -= it.wei8; c.hype8 -= EVM_SEND_FEE;
+        s.usdc.account += it.wei8 / 100n;
+      } else if (it.k === 'mode') c.mode = 1;
+      else if (it.k === 'agent') c.agent = it.addr;
+    }
+  }
+
+  // one transaction: a new block, the call, then HyperCore. A failed check undoes all of it
+  function tx(fn) {
+    const saved = structuredClone(s);
+    try {
+      s.block += 1; s.t = Math.floor(now()); s.fee = null; s.expired = null;
+      const out = fn();
+      processCore();
+      const fee = s.fee;
+      s.history.push({ nav: nav(), hwm: s.hwm, fee: !!(fee && fee.tokens) });
+      if (s.history.length > 240) s.history.splice(0, s.history.length - 240);
+      return { out, fee, expired: s.expired };
+    } catch (e) { s = saved; throw e; }
+  }
+  function view() { s.t = Math.floor(now()); }
+
+  return {
+    reset, now,
+    state: () => s,
+    read(me) {
+      view();
+      let next;
+      { // a dry run of settle(), for the "next step" label
+        const saved = s; s = structuredClone(saved);
+        try { s.block += 1; next = settle(); } catch (e) { next = [-1, 0n, e.message]; } finally { s = saved; }
+      }
+      return {
+        sym: 'pDEMO', chainTime: now(), windowLength: WINDOW, closesAt: s.closesAt, isClosed: isClosed(),
+        supply: s.supply, nav: nav(), wnav: windowNav(), equity: equity(), stake: s.stake, hwm: s.hwm,
+        totalOwed: s.totalOwed, capacity: capacity(),
+        perp: s.core.perp, spot: coreSpot(), evm: s.usdc.account, flight: pendingToCore() + pendingToEvm(),
+        gas: s.core.hype8, exists: s.core.exists, standard: s.standardMode, agent: s.agent || ZERO_ADDR,
+        lockMargin: s.core.lockMargin, next, history: s.history, guide: s.guide,
+        me: me ? { id: me, role: me === 'ap' ? 'AP' : me === 'trader' ? 'Trader' : 'Holder', usdc: s.usdc[me] || 0n, tokens: s.tok[me] || 0n, owed: s.owed[me] || 0n, isAP: me === 'ap', isTrader: me === 'trader' } : null,
+      };
+    },
+    addStake: (me, v) => tx(() => addStake(me, v)),
+    setAgent: (me, a) => tx(() => setAgent(me, a)),
+    giveNotice: (me) => tx(() => giveNotice(me)),
+    releaseStake: (me) => tx(() => releaseStake(me)),
+    create: (me, v, minOut) => tx(() => create(me, v, minOut)),
+    redeem: (me, v, minOut) => tx(() => redeem(me, v, minOut)),
+    claim: (me) => tx(() => claim(me)),
+    fundCoreGas: (me, wei) => tx(() => fundCoreGas(me, wei)),
+    settle: () => tx(() => settle()),
+    // the world outside the contract
+    toWindow() { const t = now(); if (t % DAY < WINDOW) return false; setClock(Math.floor(t / DAY) * DAY + DAY + 5); return true; },
+    pastWindow() { const t = now(); if (t % DAY >= WINDOW) return false; setClock(Math.floor(t / DAY) * DAY + WINDOW + 5); return true; },
+    toClose() { if (!s.closesAt || now() >= s.closesAt) return false; setClock(s.closesAt + 5); return true; },
+    market(pct) {
+      view();
+      s.core.perp = s.core.perp * BigInt(100 + pct) / 100n;
+      s.history.push({ nav: nav(), hwm: s.hwm, fee: false });
+    },
+    setMargin(lock) { s.core.lockMargin = lock; },
+  };
+}
+
+// ══════════════════════════════════════════════════════════════════════════════════════════════════════
+// Backends. The screen asks one of these for the numbers and sends it the actions.
+// ══════════════════════════════════════════════════════════════════════════════════════════════════════
+function makeDemo() {
+  const m = makeModel();
+  m.reset();
+  let me = 'ap';
+  const g = (i) => { m.state().guide[i] = true; };
+  const feeLine = (fee) => fee && fee.tokens ? `Today’s fee: ${fmt(fee.tokens, 18)} pDEMO to the trader, 15% of the gain over the high-water mark. NAV ${fmt(fee.before, 6, 4)} → ${fmt(fee.after, 6, 4)}.` : null;
+  const lines = (r, ...rest) => [feeLine(r.fee), r.expired ? `A transfer never landed after an hour; ${fmt(r.expired, 6)} USDC is no longer counted.` : null, ...rest];
+  return {
+    kind: 'demo', sym: 'pDEMO', model: m,
+    roles: [{ id: 'ap', label: 'AP' }, { id: 'holder', label: 'Holder' }, { id: 'trader', label: 'Trader' }],
+    get me() { return me; },
+    setMe(v) { me = v; },
+    now: () => m.now(),
+    read: async () => m.read(me),
+    reset() { m.reset(); },
+    async create(v, minOut) {
+      const r = m.create(me, v, minOut); g(0);
+      return lines(r, `Created ${fmt(r.out, 18)} pDEMO for ${fmt(v, 6)} USDC.`);
+    },
+    async redeem(v, minOut) {
+      const r = m.redeem(me, v, minOut); g(3);
+      const { usdcOut, paid } = r.out;
+      if (paid === usdcOut) g(4);
+      const rest = usdcOut - paid;
+      return lines(r, `Redeemed ${fmt(v, 18)} pDEMO for ${fmt(usdcOut, 6)} USDC. ` + (paid ? `${fmt(paid, 6)} paid now` : 'Nothing paid yet') + (rest ? `; ${fmt(rest, 6)} is owed until settle brings it back from HyperCore.` : '.'));
+    },
+    async claim() {
+      const r = m.claim(me);
+      if (!r.out) throw new Error('Nothing to collect yet. Settle brings the USDC back from HyperCore first.');
+      g(4);
+      return lines(r, `Claimed ${fmt(r.out, 6)} USDC.`);
+    },
+    async settleStep() {
+      const r = m.settle();
+      const [step, amount] = r.out;
+      if (step === 0 && m.state().guide[0]) g(1);
+      return lines(r, `Settle: ${STEP[step]}` + (amount ? `, ${fmt(amount, 6)} USDC.` : '.'));
+    },
+    async keeper() {
+      const out = [];
+      for (let i = 0; i < 12; i++) {
+        const r = m.settle();
+        const [step, amount] = r.out;
+        out.push(...lines(r, `Settle: ${STEP[step]}` + (amount ? `, ${fmt(amount, 6)} USDC.` : '.')).filter(Boolean));
+        if (KEEPER_STOPS.has(step)) { if (step === 0 && m.state().guide[0]) g(1); break; }
+      }
+      return out;
+    },
+    async fundGas(wei) { const r = m.fundCoreGas(me, wei); return lines(r, `Added ${fmt(wei, 18, 4)} HYPE to the account on HyperCore.`); },
+    async addStake(v) { const r = m.addStake(me, v); return lines(r, `The trader added ${fmt(v, 6)} USDC to the stake: ${fmt(r.out, 18)} pDEMO.`); },
+    async setAgent(a) { const r = m.setAgent(me, a); return lines(r, `Approved ${short(a)} as the trader’s API wallet.`); },
+    async giveNotice() { const r = m.giveNotice(me); return lines(r, `The trader gave notice. The account closes on ${stamp(r.out)} UTC; until then every holder can redeem at the window.`); },
+    async releaseStake() { const r = m.releaseStake(me); return lines(r, `Released the trader’s stake: ${fmt(r.out, 18)} pDEMO.`); },
+    async toWindow() { return m.toWindow() ? 'Jumped to the next window, 00:00 UTC.' : 'The window is already open.'; },
+    async pastWindow() { return m.pastWindow() ? 'Jumped past the window.' : 'The window is already closed.'; },
+    async toClose() { return m.toClose() ? 'Jumped to the close, 30 days after notice.' : 'Nothing to jump to.'; },
+    async market(pct) { m.market(pct); if (pct > 0) g(2); return `The trader’s positions on HyperCore ${pct > 0 ? 'gained' : 'lost'} ${Math.abs(pct)}% (simulated).`; },
+    async setMargin(lock) { m.setMargin(lock); return lock ? 'The trader now has all the margin in open positions (simulated).' : 'The trader freed their margin (simulated).'; },
+  };
+}
+
+// The contracts over RPC: HyperEVM testnet through a wallet, or a local test chain with unlocked accounts
+const SEL = { nav: '0xc1590cd7', windowNav: '0x2e713bcd', equity: '0x91a0ac6a', token: '0xfc0c546a', trader: '0x1758078b', agent: '0xf5ff5c76', stake: '0x3a4b66f1', hwm: '0xe67c9dbf', closesAt: '0x39a3a99a', isClosed: '0xc2b6b58c', totalOwed: '0xe7fa9f7d', owed: '0xdf18e047', createCapacity: '0x95b2b54d', corePerp: '0x0bcad635', coreSpot: '0x98de1b31', coreGas: '0xd8a13b1f', coreAccountExists: '0x677da84f', standardMode: '0x9d24be32', pendingToCore: '0x1cabfa28', pendingToEvm: '0x2bb452ef', usdc: '0x3e413bee', windowLength: '0x7c70b205', factory: '0xc45a0155', create: '0x23cdf365', redeem: '0x7cbc2373', claim: '0x4e71d92d', settle: '0x11da60b4', fundCoreGas: '0x6a33d6ea', addStake: '0xeb4f16b5', setAgent: '0xbcf685ed', giveNotice: '0x320a72d9', releaseStake: '0x5c48c1fa', totalSupply: '0x18160ddd', balanceOf: '0x70a08231', symbol: '0x95d89b41', allowance: '0xdd62ed3e', approve: '0x095ea7b3', isAP: '0x0a526e2f', owner: '0x8da5cb5b', processBlock: '0x0fcde7af', setPerp: '0x06cd2fca', setMarginUsed: '0x043327c7' };
+const ERR = { '0x6b3d8110': 'Only the trader can do this.', '0x302817c7': 'Only authorized participants can do this before the trader gives notice.', '0x9e87fac8': 'Creation is paused.', '0x2f23cfcd': 'The window is closed. It opens every day at 00:00 UTC.', '0xa4229fab': 'Settle waits until the window closes.', '0x08468a0f': 'The trader has given notice, so no new tokens are created.', '0x8b4b52de': 'The account hasn’t closed yet.', '0x1cdde67b': 'The account has closed.', '0xbaf13b3f': 'Not live yet: the trader still has to approve an API wallet.', '0xc472ada8': 'NAV is zero.', '0x7dd37f70': 'NAV moved past your limit, or you don’t hold that many tokens.', '0x1cc3b37b': 'That would take the trader’s stake under 5% of supply.', '0xb59d76f6': 'HyperCore hasn’t created this account yet. Send it a little USDC on HyperCore first.', '0x90b8ec18': 'A transfer failed. Check your balance.', '0x1f2a2005': 'Enter an amount above zero.' };
+const w32 = (hex) => hex.replace(/^0x/, '').padStart(64, '0');
+const encU = (v) => w32(BigInt(v).toString(16));
+const encI = (v) => w32((v < 0n ? (1n << 256n) + v : v).toString(16));
+const isAddr = (a) => /^0x[0-9a-fA-F]{40}$/.test(String(a).trim());
+const encA = (a) => { if (!isAddr(a)) throw new Error('That isn’t an address.'); return w32(a.trim().slice(2).toLowerCase()); };
+const Uh = (hex) => (!hex || hex === '0x') ? 0n : BigInt(hex);
+const Ih = (hex) => { const x = Uh(hex); return x >= (1n << 255n) ? x - (1n << 256n) : x; };
+const Ah = (hex) => '0x' + hex.slice(-40);
+const Bh = (hex) => Uh(hex) !== 0n;
+const STR = (hex) => { const h = hex.slice(2); const n = Number(BigInt('0x' + h.slice(64, 128))); const b = (h.slice(128, 128 + n * 2).match(/../g) || []).map((x) => parseInt(x, 16)); return new TextDecoder().decode(new Uint8Array(b)); };
+const isLocal = (url) => /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(\/|$)/i.test(url);
+
+function makeChain({ account, rpc: rpcUrl, core }) {
+  const wallet = window.ethereum || null;
+  const C = { account, rpc: rpcUrl || NET.rpcUrls[0], core: isAddr(core || '') ? core : null, token: null, usdc: null, factory: null, sym: 'token', me: null, skew: 0, roles: null, labels: {}, history: [] };
+  const dev = isLocal(C.rpc);
+  async function rpc(method, params) {
+    try {
+      const r = await fetch(C.rpc, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
+      const j = await r.json();
+      if (j.error) { const e = new Error(j.error.message); e.data = j.error.data; e.rpc = true; throw e; }
+      return j.result;
+    } catch (e) {
+      if (e.rpc || !wallet || dev) throw e;
+      return wallet.request({ method, params }); // the RPC refused the browser: read through the wallet instead
+    }
+  }
+  const call = (to, data) => rpc('eth_call', [{ to, data }, 'latest']);
+  const why = (e) => { const raw = e && (e.data?.data || e.data || e.error?.data); const sel = typeof raw === 'string' ? raw.slice(0, 10) : ''; return ERR[sel] || (e && (e.shortMessage || e.message)) || 'Something went wrong.'; };
+  async function receipt(hash) {
+    for (let i = 0; i < 120; i++) { const r = await rpc('eth_getTransactionReceipt', [hash]); if (r) return r; await sleep(dev ? 250 : 1500); }
+    return null;
+  }
+  async function ensureChain() {
+    const id = await wallet.request({ method: 'eth_chainId' });
+    if (id === NET.chainId) return;
+    try { await wallet.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: NET.chainId }] }); }
+    catch (e) { if (e.code !== 4902) throw e; await wallet.request({ method: 'wallet_addEthereumChain', params: [NET] }); }
+  }
+  async function connect() {
+    if (dev) return;
+    if (!wallet) throw new Error('No wallet found. Install one, such as Rabby or MetaMask.');
+    const [me] = await wallet.request({ method: 'eth_requestAccounts' });
+    C.me = me;
+    await ensureChain();
+  }
+  // a transaction: a dry run first so a failure can be explained before the wallet asks
+  async function send(label, to, data, value = 0n) {
+    if (!C.me) await connect();
+    if (!dev) await ensureChain();
+    const tx = { from: C.me, to, data };
+    if (value) tx.value = '0x' + value.toString(16);
+    try { await rpc('eth_call', [tx, 'latest']); } catch (e) { throw new Error(why(e)); }
+    const hash = dev ? await rpc('eth_sendTransaction', [tx]) : await wallet.request({ method: 'eth_sendTransaction', params: [tx] });
+    const r = await receipt(hash);
+    if (!r) throw new Error(`${label}: still pending. Check your wallet.`);
+    if (r.status !== '0x1') throw new Error(`${label}: reverted.`);
+    if (dev && C.core) await receipt(await rpc('eth_sendTransaction', [{ from: C.me, to: C.core, data: SEL.processBlock }])); // the local HyperCore runs after the block
+    return { msg: `${label}: done.`, hash };
+  }
+  async function approveFor(amount) {
+    const have = Uh(await call(C.usdc, SEL.allowance + encA(C.me) + encA(C.account)));
+    if (have < amount) await send('Approve USDC', C.usdc, SEL.approve + encA(C.account) + encU(amount));
+  }
+  async function chainNow() { return Number(Uh((await rpc('eth_getBlockByNumber', ['latest', false])).timestamp)); }
+  async function warp(ts) { await rpc('evm_setNextBlockTimestamp', [ts]); await rpc('evm_mine', []); }
+
+  return {
+    kind: dev ? 'local' : 'testnet', dev,
+    get sym() { return C.sym; },
+    get me() { return C.me; },
+    get roles() { return C.roles; },
+    get hasCore() { return !!C.core; },
+    setMe(v) { C.me = v; },
+    connect,
+    now: () => Date.now() / 1000 + C.skew,
+    async init() {
+      if (!isAddr(C.account)) throw new Error('That isn’t a ProxyAccount address.');
+      const NONE = 'There’s no PROXY account at that address on this network.';
+      let tok, usdc, fac;
+      try { [tok, usdc, fac] = await Promise.all([call(C.account, SEL.token), call(C.account, SEL.usdc), call(C.account, SEL.factory)]); }
+      catch (e) { throw new Error(e.rpc ? NONE : 'Couldn’t reach the network.'); }
+      if (![tok, usdc, fac].every((h) => typeof h === 'string' && h.length >= 66)) throw new Error(NONE);
+      C.token = Ah(tok); C.usdc = Ah(usdc); C.factory = Ah(fac);
+      C.sym = STR(await call(C.token, SEL.symbol)) || 'token';
+      if (dev) {
+        const accs = ((await rpc('eth_accounts', [])) || []).slice(0, 6);
+        const [owner, trader] = await Promise.all([call(C.factory, SEL.owner).then(Ah), call(C.account, SEL.trader).then(Ah)]);
+        const aps = await Promise.all(accs.map((a) => call(C.factory, SEL.isAP + encA(a)).then(Bh)));
+        C.roles = accs.map((a, i) => ({ id: a, label: (a.toLowerCase() === trader.toLowerCase() ? 'Trader' : aps[i] ? 'AP' : a.toLowerCase() === owner.toLowerCase() ? 'Owner' : 'Holder') + ' ' + short(a) }));
+        C.me = accs[aps.indexOf(true)] || accs[0] || null;
+      }
+    },
+    async read() {
+      const a = C.account;
+      const keys = ['nav', 'windowNav', 'equity', 'stake', 'hwm', 'closesAt', 'isClosed', 'totalOwed', 'createCapacity', 'corePerp', 'coreSpot', 'coreGas', 'coreAccountExists', 'standardMode', 'pendingToCore', 'pendingToEvm', 'agent', 'trader', 'windowLength'];
+      const [vals, supply, evm, block] = await Promise.all([
+        Promise.all(keys.map((k) => call(a, SEL[k]))),
+        call(C.token, SEL.totalSupply).then(Uh),
+        call(C.usdc, SEL.balanceOf + encA(a)).then(Uh),
+        rpc('eth_getBlockByNumber', ['latest', false]),
+      ]);
+      const r = Object.fromEntries(keys.map((k, i) => [k, vals[i]]));
+      C.skew = Number(Uh(block.timestamp)) - Date.now() / 1000;
+      const d = {
+        sym: C.sym, chainTime: Number(Uh(block.timestamp)), windowLength: Number(Uh(r.windowLength)), closesAt: Number(Uh(r.closesAt)), isClosed: Bh(r.isClosed),
+        supply, nav: Uh(r.nav), wnav: Uh(r.windowNav), equity: Uh(r.equity), stake: Uh(r.stake), hwm: Uh(r.hwm), totalOwed: Uh(r.totalOwed), capacity: Uh(r.createCapacity),
+        perp: Ih(r.corePerp), spot: Uh(r.coreSpot), evm, flight: Uh(r.pendingToCore) + Uh(r.pendingToEvm), gas: Uh(r.coreGas), exists: Bh(r.coreAccountExists), standard: Bh(r.standardMode),
+        agent: Ah(r.agent), lockMargin: !!C.lock, next: null, history: C.history, guide: null, me: null,
+      };
+      const last = C.history[C.history.length - 1];
+      if (!last || last.nav !== d.nav || last.hwm !== d.hwm) { C.history.push({ nav: d.nav, hwm: d.hwm, fee: !!last && d.hwm > last.hwm }); if (C.history.length > 240) C.history.shift(); }
+      const trader = Ah(r.trader);
+      if (C.me) {
+        const me = encA(C.me);
+        const [tb, ub, ow, ap] = await Promise.all([call(C.token, SEL.balanceOf + me), call(C.usdc, SEL.balanceOf + me), call(a, SEL.owed + me), call(C.factory, SEL.isAP + me)]);
+        const isTrader = trader.toLowerCase() === C.me.toLowerCase();
+        d.me = { id: C.me, role: isTrader ? 'Trader' : Bh(ap) ? 'AP' : 'Holder', usdc: Uh(ub), tokens: Uh(tb), owed: Uh(ow), isAP: Bh(ap), isTrader };
+        try { const n = Number(Uh(await rpc('eth_call', [{ from: C.me, to: a, data: SEL.settle }, 'latest']))); d.next = [n, 0n]; }
+        catch (e) { d.next = [-1, 0n, why(e)]; }
+      }
+      return d;
+    },
+    async create(v, minOut) { await approveFor(v); return [(await send('Create', C.account, SEL.create + encU(v) + encU(minOut) + encA(C.me))).msg]; },
+    async redeem(v, minOut) { return [(await send('Redeem', C.account, SEL.redeem + encU(v) + encU(minOut))).msg]; },
+    async claim() { return [(await send('Claim', C.account, SEL.claim)).msg]; },
+    async settleStep() {
+      if (!C.me) await connect();
+      let n;
+      try { n = Number(Uh(await rpc('eth_call', [{ from: C.me, to: C.account, data: SEL.settle }, 'latest']))); } catch (e) { throw new Error(why(e)); }
+      if (SENDS_NOTHING.has(n)) return [`Settle: ${STEP[n]}.`];
+      await send('Settle', C.account, SEL.settle);
+      return [`Settle: ${STEP[n]}.`];
+    },
+    async keeper() {
+      const out = [];
+      for (let i = 0; i < 12; i++) {
+        const [line] = await this.settleStep();
+        out.push(line);
+        const n = STEP.findIndex((s) => line === `Settle: ${s}.`);
+        if (KEEPER_STOPS.has(n) || n === 1) break;
+      }
+      return out;
+    },
+    async fundGas(wei) { return [(await send('Add HYPE on HyperCore', C.account, SEL.fundCoreGas, wei)).msg]; },
+    async addStake(v) { await approveFor(v); return [(await send('Add stake', C.account, SEL.addStake + encU(v))).msg]; },
+    async setAgent(addr) { return [(await send('Approve API wallet', C.account, SEL.setAgent + encA(addr))).msg]; },
+    async giveNotice() { return [(await send('Give notice', C.account, SEL.giveNotice)).msg]; },
+    async releaseStake() { return [(await send('Release stake', C.account, SEL.releaseStake)).msg]; },
+    // local chain only: the clock and the stand-in HyperCore
+    async toWindow() { const t = await chainNow(); if (t % DAY < D.windowLength) return 'The window is already open.'; await warp(Math.floor(t / DAY) * DAY + DAY + 5); return 'Jumped to the next window, 00:00 UTC.'; },
+    async pastWindow() { const t = await chainNow(); if (t % DAY >= D.windowLength) return 'The window is already closed.'; await warp(Math.floor(t / DAY) * DAY + D.windowLength + 5); return 'Jumped past the window.'; },
+    async toClose() { if (!D.closesAt) return 'Nothing to jump to.'; await warp(D.closesAt + 5); return 'Jumped to the close.'; },
+    async market(pct) { await send(`Trader ${pct > 0 ? 'gains' : 'loses'} ${Math.abs(pct)}%`, C.core, SEL.setPerp + encA(C.account) + encI(D.perp * BigInt(100 + pct) / 100n)); return `The trader’s positions ${pct > 0 ? 'gained' : 'lost'} ${Math.abs(pct)}% (simulated HyperCore).`; },
+    async setMargin(lock) { await send('Margin', C.core, SEL.setMarginUsed + encA(C.account) + encU(lock ? (D.perp > 0n ? D.perp : 0n) : 0n)); C.lock = lock; return lock ? 'All margin in open positions (simulated HyperCore).' : 'Margin freed (simulated HyperCore).'; },
+    onWallet(fn) { if (wallet && wallet.on) { wallet.on('accountsChanged', (accs) => { if (dev) return; C.me = accs[0] || null; fn(); }); wallet.on('chainChanged', fn); } },
+  };
+}
+
+// ══════════════════════════════════════════════════════════════════════════════════════════════════════
+// The screen
+// ══════════════════════════════════════════════════════════════════════════════════════════════════════
+let B = null; // the backend
+let D = null; // its last numbers
+let tab = 'create';
+let busy = false;
+
+// ── activity and the toast ──
+let toastTimer = 0;
+function toast(msg, bad = false) {
+  const t = $('toast');
+  $('toastText').textContent = msg;
+  t.classList.toggle('is-bad', bad);
+  t.hidden = false;
+  t.style.animation = 'none'; void t.offsetWidth; t.style.animation = '';
+  sq(t);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, bad ? 6000 : 4200);
+}
+function log(msg, kind = '') {
+  const li = document.createElement('li');
+  if (kind) li.className = 'is-' + kind;
+  const t = document.createElement('time');
+  t.textContent = B ? stamp(B.now()) : '';
+  li.append(t, document.createTextNode(msg));
+  $('log').prepend(li);
+}
+
+// ── painting ──
+const row = (k, v, cls = '') => `<div${cls ? ` class="${cls}"` : ''}><dt>${k}</dt><dd class="num">${v}</dd></div>`;
+
+function drawChart(hist) {
+  const pts = hist.length > 1 ? hist.slice(-80) : [hist[0], hist[0]];
+  const vals = pts.flatMap((p) => [Number(p.nav) / 1e6, Number(p.hwm) / 1e6]);
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  if (hi - lo < 0.02) { const mid = (hi + lo) / 2; lo = mid - 0.01; hi = mid + 0.01; }
+  const padv = (hi - lo) * 0.14; lo -= padv; hi += padv;
+  const W = 600, H = 140, n = pts.length;
+  const x = (i) => (i / (n - 1)) * W;
+  const y = (v) => H - ((v - lo) / (hi - lo)) * H;
+  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(Number(p.nav) / 1e6).toFixed(1)}`).join(' ');
+  let hw = `M0,${y(Number(pts[0].hwm) / 1e6).toFixed(1)}`;
+  pts.forEach((p, i) => { if (i) hw += ` H${x(i).toFixed(1)} V${y(Number(p.hwm) / 1e6).toFixed(1)}`; });
+  const fees = pts.map((p, i) => (p.fee ? `<rect class="chart__fee" x="${(x(i) - 1).toFixed(1)}" y="${H - 8}" width="2" height="8"/>` : '')).join('');
+  const lx = x(n - 1), ly = y(Number(pts[n - 1].nav) / 1e6);
+  $('chartSvg').innerHTML =
+    `<line class="chart__grid" x1="0" x2="${W}" y1="0" y2="0"/><line class="chart__grid" x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}"/><line class="chart__grid" x1="0" x2="${W}" y1="${H}" y2="${H}"/>` +
+    `<path class="chart__area" d="${line} L${lx.toFixed(1)},${H} L0,${H} Z"/><path class="chart__hwm" d="${hw}"/><path class="chart__line" d="${line}"/>${fees}` +
+    `<circle class="chart__dot" cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="4"/>`;
+  const lab = (v, top) => `<span style="top:${top}%">${v.toFixed(3)}</span>`;
+  $('chartY').innerHTML = lab(hi, 0) + lab((hi + lo) / 2, 50) + lab(lo, 100);
+}
+
+function paint() {
+  const d = D;
+  if (!d) return;
+  const sym = d.sym;
+  $$('[data-sym]').forEach((e) => { if (e.textContent !== sym) e.textContent = sym; });
+
+  // NAV
+  const big = fmt(d.nav, 6, 4);
+  if ($('navBig').textContent !== big) { $('navBig').textContent = big; $('navBig').classList.remove('flash'); void $('navBig').offsetWidth; $('navBig').classList.add('flash'); }
+  $('navNote').innerHTML = d.isClosed
+    ? 'The account has closed. Every holder can redeem at any time, and no fee is charged.'
+    : d.wnav < d.nav
+      ? `Today’s fee hasn’t been charged yet. The first window call takes NAV to <b>${fmt(d.wnav, 6, 4)}</b> and pays the trader 15% of the gain over the high-water mark.`
+      : `The trader earns 15% of gains above the high-water mark, charged once a day at the first window call. Winning back a loss earns nothing.`;
+  $('sEquity').textContent = fmt(d.equity, 6);
+  $('sSupply').textContent = fmt(d.supply, 18);
+  $('sHwm').textContent = fmt(d.hwm, 6, 4);
+  $('sStake').textContent = percent(d.stake, d.supply) + '%';
+  drawChart(d.history.length ? d.history : [{ nav: d.nav, hwm: d.hwm, fee: false }]);
+
+  // where the money is
+  $('money').innerHTML = [
+    row('Trading account on HyperCore<small>perp, marked to market</small>', fmt(d.perp, 6)),
+    row('HyperCore spot', fmt(d.spot, 6)),
+    row('Held on HyperEVM', fmt(d.evm, 6)),
+    row('In flight<small>between HyperEVM and HyperCore</small>', fmt(d.flight, 6)),
+    row('Owed to redeemers', (d.totalOwed ? '−' : '') + fmt(d.totalOwed, 6)),
+    row('Equity, USDC', fmt(d.equity, 6), 'is-total'),
+  ].join('');
+  const noAgent = !d.agent || d.agent === ZERO_ADDR;
+  $('acct').innerHTML = [
+    row('HyperCore account', !d.exists ? 'Not created' : d.standard ? 'Ready' : 'Created', !d.exists ? 'is-warn' : ''),
+    row('HYPE on HyperCore', fmt(d.gas, 8, 4) + (d.gas < MIN_CORE_GAS ? '<small>too little to send USDC back</small>' : ''), d.gas < MIN_CORE_GAS ? 'is-warn' : ''),
+    row('Trader’s API wallet', noAgent ? 'None yet' : short(d.agent)),
+    row('Can still be created', fmt(d.capacity, 18) + `<small>before the stake drops under 5%</small>`),
+    row('Notice to leave', !d.closesAt ? 'None' : d.isClosed ? 'Closed' : 'Closes ' + stamp(d.closesAt) + ' UTC'),
+  ].join('');
+
+  // you
+  const me = d.me;
+  $('roleBadge').textContent = me ? (me.role === 'AP' ? 'Authorized participant' : me.role) : 'Not connected';
+  $('mine').innerHTML = me ? [
+    row('USDC', fmt(me.usdc, 6)),
+    row(sym, fmt(me.tokens, 18) + `<small>≈ ${fmt(me.tokens * d.nav / ONE, 6)} USDC at NAV</small>`),
+    row('Owed to you', fmt(me.owed, 6) + ' USDC'),
+  ].join('') : '';
+  $('claimGo').disabled = !me || me.owed === 0n;
+  $('claimHint').textContent = !me ? '' : me.owed ? 'Paid from USDC held on HyperEVM. Settle brings more back from HyperCore.' : 'Redemptions that couldn’t be paid at once show up here.';
+  if (B.kind === 'demo') {
+    $$('[data-role]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.role === B.me)));
+  }
+
+  // create or redeem
+  const fee = d.wnav < d.nav;
+  $('tradeBadge').textContent = d.isClosed ? 'Closed: anyone redeems' : d.closesAt ? 'Notice given: holders redeem' : 'APs, in the window';
+  estimates();
+
+  // settle
+  const nx = d.next;
+  $('nextStep').textContent = !nx ? 'Connect to see the next step' : nx[0] < 0 ? (nx[2] || '').replace(/\.$/, '') : 'Next: ' + STEP[nx[0]];
+  $('gasHint').textContent = d.gas < MIN_CORE_GAS ? 'Too little HYPE on HyperCore to send USDC back. Add some to pay out redemptions.' : 'Pays HyperCore’s fee for sending USDC back to HyperEVM. Anyone can top it up.';
+
+  // the trader
+  const trader = me && me.isTrader;
+  $('traderBadge').textContent = trader ? 'You’re the trader' : 'Only the trader';
+  $('releaseGo').disabled = !d.isClosed || d.stake === 0n;
+  $('noticeGo').disabled = !!d.closesAt;
+  $('noticeHint').textContent = !d.closesAt ? 'After notice no new tokens are created, and every holder can redeem at the window.' : d.isClosed ? (d.stake ? 'Closed. The trader can take the stake back.' : 'Closed. The stake has been released.') : `Notice given. The account closes ${stamp(d.closesAt)} UTC.`;
+  if (!$('agentIn').value && !noAgent && B.kind === 'demo') $('agentIn').placeholder = d.agent;
+
+  // test controls
+  $('warpEnd').hidden = !d.closesAt || d.isClosed;
+  $$('[data-margin]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.margin === '1') === !!d.lockMargin)));
+
+  // the guide
+  if (d.guide) {
+    const items = $$('#guide li');
+    const next = d.guide.indexOf(false);
+    items.forEach((li, i) => { li.classList.toggle('is-done', d.guide[i]); li.classList.toggle('is-next', i === next); });
+    $('guideCount').textContent = next < 0 ? 'Done: you ran a full cycle' : `${d.guide.filter(Boolean).length} of 5`;
+  }
+  tick();
+}
+
+function estimates() {
+  const d = D; if (!d) return;
+  const fee = d.wnav < d.nav, at = fee ? 'at NAV after today’s fee' : 'at NAV';
+  const c = tryParse($('createIn').value, 6), r = tryParse($('redeemIn').value, 18);
+  $('createEst').innerHTML = c && d.wnav ? `≈ <b>${fmt(c * ONE / d.wnav, 18)}</b> ${esc(d.sym)} ${at}, ${fmt(d.wnav, 6, 4)}.` : `New ${esc(d.sym)} ${at}, ${fmt(d.wnav, 6, 4)}. APs only, in the window.`;
+  $('redeemEst').innerHTML = r ? `≈ <b>${fmt(r * d.wnav / ONE, 6)}</b> USDC ${at}, ${fmt(d.wnav, 6, 4)}.` : `USDC ${at}, ${fmt(d.wnav, 6, 4)}.`;
+}
+
+// the clock, the window and the countdowns, every second
+function tick() {
+  if (!B || !D) return;
+  const t = B.now();
+  const day = Math.floor(t / DAY) * DAY, into = t - day;
+  const parts = new Date(t * 1000).toISOString().slice(11, 19).split(':');
+  $('clockHm').textContent = `${parts[0]}:${parts[1]}`;
+  $('clockS').textContent = `:${parts[2]}`;
+  const closed = D.closesAt && t >= D.closesAt;
+  const open = into < D.windowLength;
+  $('winDot').className = 'badge__dot' + (closed || open ? ' badge__dot--now badge__dot--live' : '');
+  $('winText').textContent = closed ? 'Closed: redeem any time' : open ? `Window open, closes in ${hms(D.windowLength - into)}` : `Next window in ${hms(day + DAY - t)}`;
+  $('tradeHint').textContent = closed ? '' : open ? '' : 'The window opens at 00:00 UTC.';
+}
+
+// ── who you are ──
+function paintWho() {
+  const who = $('who');
+  if (B.kind === 'demo') {
+    who.innerHTML = `<div class="seg seg--wide" role="group" aria-label="Act as">${B.roles.map((r) => `<button class="seg__btn" type="button" data-role="${r.id}" aria-pressed="${r.id === B.me}">${r.label}</button>`).join('')}</div>`;
+    $$('[data-role]').forEach((b) => b.addEventListener('click', () => { B.setMe(b.dataset.role); refresh(); }));
+  } else if (B.kind === 'local') {
+    who.innerHTML = `<label class="sr-only" for="acctSel">Test account</label><select class="select" id="acctSel">${B.roles.map((r) => `<option value="${r.id}">${esc(r.label)}</option>`).join('')}</select>`;
+    $('acctSel').value = B.me;
+    $('acctSel').addEventListener('change', () => { B.setMe($('acctSel').value); refresh(); });
+  } else {
+    who.innerHTML = B.me ? `<p class="hint">Connected as <b>${short(B.me)}</b> on HyperEVM testnet.</p>` : `<p class="hint">Connect a wallet on HyperEVM testnet to create, redeem or claim.</p>`;
+    $('connectBtn').textContent = B.me ? short(B.me) : 'Connect wallet';
+  }
+}
+
+async function refresh() {
+  if (!B) return;
+  try { D = await B.read(); paint(); }
+  catch (e) { console.warn(e); }
+}
+
+// every action: one at a time, its lines in the activity list, the last one in the toast
+const act = (fn) => async (ev) => {
+  if (busy) return;
+  busy = true;
+  const btn = ev && ev.currentTarget;
+  if (btn) btn.disabled = true;
+  try {
+    const out = [].concat(await fn()).filter(Boolean);
+    out.forEach((m, i) => log(m, i === out.length - 1 ? 'key' : ''));
+    if (out.length) toast(out[out.length - 1]);
+  } catch (e) {
+    const msg = (e && e.message) || String(e);
+    log(msg, 'bad');
+    toast(msg, true);
+  } finally {
+    busy = false;
+    if (btn) btn.disabled = false;
+    await refresh();
+  }
+};
+
+// ── wiring ──
+function wire() {
+  $$('[data-tab]').forEach((b) => b.addEventListener('click', () => {
+    tab = b.dataset.tab;
+    $$('[data-tab]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    $('fCreate').hidden = tab !== 'create'; $('fRedeem').hidden = tab !== 'redeem';
+    $('tradeGo').textContent = tab === 'create' ? 'Create' : 'Redeem';
+  }));
+  $('createIn').addEventListener('input', estimates);
+  $('redeemIn').addEventListener('input', estimates);
+  $('redeemMax').addEventListener('click', () => { if (D && D.me) { $('redeemIn').value = plain(D.me.tokens, 18); estimates(); } });
+  $('tradeGo').addEventListener('click', act(async () => {
+    if (!D) return;
+    if (tab === 'create') {
+      const v = parse($('createIn').value, 6);
+      const minOut = D.wnav ? v * ONE / D.wnav * 995n / 1000n : 0n; // up to 0.5% worse than the quote
+      const out = await B.create(v, minOut);
+      $('createIn').value = '';
+      return out;
+    }
+    const v = parse($('redeemIn').value, 18);
+    const out = await B.redeem(v, v * D.wnav / ONE * 995n / 1000n);
+    $('redeemIn').value = '';
+    return out;
+  }));
+  $('claimGo').addEventListener('click', act(() => B.claim()));
+  $('settleGo').addEventListener('click', act(() => B.settleStep()));
+  $('keeperGo').addEventListener('click', act(() => B.keeper()));
+  $('gasGo').addEventListener('click', act(() => B.fundGas(parse($('gasIn').value, 18))));
+  $('stakeGo').addEventListener('click', act(() => B.addStake(parse($('stakeIn').value, 6))));
+  $('agentGo').addEventListener('click', act(() => B.setAgent(($('agentIn').value || $('agentIn').placeholder).trim())));
+  // notice can't be undone, so it takes a second click (no browser dialog)
+  let armed = 0;
+  const noticeBtn = $('noticeGo');
+  const disarm = () => { armed = 0; noticeBtn.textContent = 'Give 30 days’ notice'; };
+  noticeBtn.addEventListener('click', act(async () => {
+    if (!armed) {
+      armed = setTimeout(disarm, 5000);
+      noticeBtn.textContent = 'Click again to give notice';
+      return 'Notice can’t be undone: no new tokens after it, and the account closes in 30 days. Click again to confirm.';
+    }
+    clearTimeout(armed); disarm();
+    return B.giveNotice();
+  }));
+  $('releaseGo').addEventListener('click', act(() => B.releaseStake()));
+  $('warpOpen').addEventListener('click', act(() => B.toWindow()));
+  $('warpClose').addEventListener('click', act(() => B.pastWindow()));
+  $('warpEnd').addEventListener('click', act(() => B.toClose()));
+  $('pnlUp').addEventListener('click', act(() => B.market(10)));
+  $('pnlDown').addEventListener('click', act(() => B.market(-10)));
+  $$('[data-margin]').forEach((b) => b.addEventListener('click', act(() => B.setMargin(b.dataset.margin === '1'))));
+  $('resetBtn').addEventListener('click', act(async () => {
+    if (B.kind !== 'demo') return null;
+    B.reset();
+    $('log').innerHTML = '';
+    return 'The demo started over.';
+  }));
+  $('connectBtn').addEventListener('click', act(async () => { await B.connect(); paintWho(); return `Connected ${short(B.me)}.`; }));
+  $$('[data-mode]').forEach((b) => b.addEventListener('click', () => {
+    if (b.dataset.mode === 'demo') location.search = '';
+    else if (TESTNET_ACCOUNT) location.search = '?account=' + TESTNET_ACCOUNT;
+  }));
+}
+
+// ── the site's header: the phone menu ──
+run('menu', () => {
+  const btn = document.querySelector('.hd__menu'), sheet = $('menu');
+  const set = (open) => { btn.setAttribute('aria-expanded', String(open)); sheet.hidden = !open; };
+  btn.addEventListener('click', () => set(sheet.hidden));
+  sheet.addEventListener('click', (e) => { if (e.target.closest('a')) set(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !sheet.hidden) { set(false); btn.focus(); } });
+  document.addEventListener('click', (e) => { if (!sheet.hidden && !e.target.closest('.hd')) set(false); });
+});
+
+// ── the site's squircle: Figma-style smooth corners (60%) on every [data-sq] ──
+let sq = () => {};
+run('squircle', () => {
+  const SMOOTHING = 0.6;
+  const rad = (deg) => (deg * Math.PI) / 180;
+  function corner(r, smoothing, budget) {
+    const s = Math.max(0, Math.min(smoothing, budget / r - 1));
+    const p = Math.min((1 + s) * r, budget);
+    const arcMeasure = 90 * (1 - s);
+    const arc = Math.sin(rad(arcMeasure / 2)) * r * Math.SQRT2;
+    const alpha = (90 - arcMeasure) / 2;
+    const c = r * Math.tan(rad(alpha / 2)) * Math.cos(rad(45 * s));
+    const d = c * Math.tan(rad(45 * s));
+    const b = (p - arc - c - d) / 3;
+    return { a: 2 * b, b, c, d, p, arc };
+  }
+  function path(w, h, r) {
+    const budget = Math.min(w, h) / 2;
+    r = Math.min(r, budget);
+    if (!(r > 0)) return `M0 0H${w}V${h}H0Z`;
+    const { a, b, c, d, p, arc } = corner(r, SMOOTHING, budget);
+    const n = (v) => +v.toFixed(3);
+    const ab = a + b, abc = a + b + c, bc = b + c;
+    return [
+      `M${n(w - p)} 0`, `c${n(a)} 0 ${n(ab)} 0 ${n(abc)} ${n(d)}`, `a${n(r)} ${n(r)} 0 0 1 ${n(arc)} ${n(arc)}`, `c${n(d)} ${n(c)} ${n(d)} ${n(bc)} ${n(d)} ${n(abc)}`,
+      `L${n(w)} ${n(h - p)}`, `c0 ${n(a)} 0 ${n(ab)} ${n(-d)} ${n(abc)}`, `a${n(r)} ${n(r)} 0 0 1 ${n(-arc)} ${n(arc)}`, `c${n(-c)} ${n(d)} ${n(-bc)} ${n(d)} ${n(-abc)} ${n(d)}`,
+      `L${n(p)} ${n(h)}`, `c${n(-a)} 0 ${n(-ab)} 0 ${n(-abc)} ${n(-d)}`, `a${n(r)} ${n(r)} 0 0 1 ${n(-arc)} ${n(-arc)}`, `c${n(-d)} ${n(-c)} ${n(-d)} ${n(-bc)} ${n(-d)} ${n(-abc)}`,
+      `L0 ${n(p)}`, `c0 ${n(-a)} 0 ${n(-ab)} ${n(d)} ${n(-abc)}`, `a${n(r)} ${n(r)} 0 0 1 ${n(arc)} ${n(-arc)}`, `c${n(c)} ${n(-d)} ${n(bc)} ${n(-d)} ${n(abc)} ${n(-d)}`, 'Z',
+    ].join(' ');
+  }
+  const shape = (e) => {
+    const r = parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0;
+    if (!e.offsetWidth) return;
+    e.style.clipPath = `path("${path(e.offsetWidth, e.offsetHeight, r)}")`;
+  };
+  const ro = new ResizeObserver((entries) => { for (const e of entries) shape(e.target); });
+  sq = (e) => { shape(e); ro.observe(e); };
+  $$('[data-sq]').forEach(sq);
+});
+
+// ── start ──
+async function start() {
+  const qs = new URLSearchParams(location.search);
+  const account = qs.get('account');
+  wire();
+  if (account) {
+    try {
+      B = makeChain({ account, rpc: qs.get('rpc'), core: qs.get('core') });
+      await B.init();
+    } catch (e) {
+      const msg = `Couldn’t load that account. ${e.message} Showing the demo instead.`;
+      log(msg, 'bad');
+      toast(msg, true);
+      B = null;
+    }
+  }
+  if (!B) B = makeDemo();
+
+  const kind = B.kind;
+  $('netText').textContent = kind === 'demo' ? 'Demo' : kind === 'local' ? 'Local chain' : 'HyperEVM testnet';
+  $('resetBtn').hidden = kind !== 'demo';
+  $('connectBtn').hidden = kind !== 'testnet';
+  $('pGuide').hidden = kind !== 'demo';
+  $('pTest').hidden = kind === 'testnet';
+  $('gMarket').hidden = $('gMargin').hidden = kind === 'local' && !B.hasCore;
+  $('modeSeg').hidden = !TESTNET_ACCOUNT;
+  $$('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.mode === 'demo') === (kind === 'demo'))));
+  if (kind === 'local') {
+    $('modeText').textContent = 'A local test chain';
+    $('titleSub').textContent = 'The PROXY contracts on a local test chain, with a stand-in for HyperCore.';
+    $('notice').innerHTML = '<b>Local test chain.</b> Nothing here touches a real network. The accounts are the test node’s, and HyperCore is a stand-in that runs queued actions after each transaction. <a href="./">Open the demo</a>';
+    $('testTitle').textContent = 'Local chain controls';
+    $('testBadge').textContent = 'Test chain only';
+    $('legal').textContent = 'A local test chain. The contracts haven’t been audited.';
+  } else if (kind === 'testnet') {
+    $('modeText').textContent = 'HyperEVM testnet';
+    $('titleSub').textContent = 'The PROXY contracts on HyperEVM testnet. Testnet tokens only.';
+    $('notice').innerHTML = '<b>Testnet.</b> These contracts haven’t been audited. Use testnet funds only. Creating and redeeming is for authorized participants; everyone else trades the token on Elysium. <a href="./">Open the demo</a>';
+    $('legal').textContent = 'HyperEVM testnet. The contracts haven’t been audited.';
+    B.onWallet(() => { paintWho(); refresh(); });
+  }
+  paintWho();
+  await refresh();
+  if (kind === 'demo') log('The demo is ready. Its trader has staked 50,000 USDC at NAV 1, and a holder owns 5,000 pDEMO bought on Elysium. You start as the AP.', 'key');
+  else log(`Loaded ${B.sym}.`, 'key');
+  setInterval(tick, 1000);
+  setInterval(() => { if (!busy) refresh(); }, kind === 'demo' ? 5000 : 6000);
+}
+start();
+})();
+</script>
+</body>
+</html>
